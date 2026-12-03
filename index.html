@@ -1,0 +1,917 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>CS Degree Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Light-only by request. Layout: header → summary band → (sticky module shelf | term board + checks) → requirement groups. Poppins throughout, mono for course codes. */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --sunk:#e9eeec; --fg:#17211d; --muted:#56655f; --faint:#8a9893; --line:#d6dedb;
+  --accent:#0b6b5c; --accent-soft:#d6ece6; --drop:#e3f3ee;
+  --ai:#5141b8; --ai-soft:#ebe8fc; --cyber:#a8402a; --cyber-soft:#f9e6e0;
+  --core:#275c88; --core-soft:#dfeaf4; --uni:#7a5c0e; --uni-soft:#f4ecd4; --other:#3a6b57; --other-soft:#e0ede7;
+  --ok:#1b7340; --warn:#9a5900; --bad:#b0241b; --proj:#2d5fa6;
+  --font:"Poppins","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 60px}
+.wrap{max-width:1360px;margin:0 auto;display:grid;gap:18px}
+h1,h2,h3{margin:0;text-wrap:balance;font-weight:600;letter-spacing:-.01em}
+h1{font-size:clamp(24px,3.6vw,32px)}
+h2{font-size:17px}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+p{margin:0}
+.muted{color:var(--muted)}
+.code{font-family:var(--mono);font-weight:600;font-size:12.5px}
+button{font:inherit;font-size:13.5px;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+
+/* header */
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
+.head p{max-width:68ch;color:var(--muted);margin-top:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* summary band */
+.summary{padding:18px;display:grid;gap:14px}
+.sum-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+.cu-big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.cu-big small{font-size:15px;color:var(--muted);font-weight:500}
+.seg{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--sunk)}
+.seg i{display:block;height:100%}
+.seg i+i{border-left:2px solid var(--surface)}
+.seg-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.seg-legend span{display:inline-flex;align-items:center;gap:7px}
+.seg-legend b{color:var(--fg);font-variant-numeric:tabular-nums}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tile{background:var(--surface);padding:10px 12px;display:grid;gap:2px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.tile .v.sm{font-size:15px}
+.good{color:var(--ok)} .warnc{color:var(--warn)} .badc{color:var(--bad)}
+
+/* main */
+.main{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{padding:16px;display:grid;gap:12px;min-width:0}
+.mod.err{border-color:var(--bad)!important;animation:glowR 1.6s ease-in-out infinite}
+.mod.wrn{border-color:var(--warn)!important;animation:glowA 2.2s ease-in-out infinite}
+@keyframes glowR{0%,100%{box-shadow:0 0 0 1px var(--bad),0 0 6px 1px color-mix(in srgb,var(--bad) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--bad),0 0 16px 4px color-mix(in srgb,var(--bad) 45%,transparent)}}
+@keyframes glowA{0%,100%{box-shadow:0 0 0 1px var(--warn)}50%{box-shadow:0 0 0 2px var(--warn),0 0 12px 3px color-mix(in srgb,var(--warn) 35%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mod.err{animation:none;box-shadow:0 0 0 3px var(--bad)}.mod.wrn{animation:none;box-shadow:0 0 0 3px var(--warn)}}
+.errmsg{font-size:12px;font-weight:600;color:var(--bad);line-height:1.35}
+.errmsg.w{color:var(--warn)}
+.dc{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:5px;background:#efe3fb;color:#5b2a8c;white-space:nowrap}
+.tracks{display:grid;gap:7px}
+.trk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:12px;align-items:center}
+.trk .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.trk .bar i{display:block;height:100%}
+.trk b{font-family:var(--mono);font-size:11.5px;font-weight:600}
+.mini{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.mini.flash{animation:flash .8s ease}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+.mini-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mini-top b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.mini-top b small{font-size:12.5px;color:var(--muted);font-weight:500}
+.mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mini-grid div{display:grid;font-size:11px;color:var(--muted);line-height:1.3}
+.mini-grid span{font-size:15px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.mini-grid span.good{color:var(--ok)} .mini-grid span.badc{color:var(--bad)} .mini-grid span.warnc{color:var(--warn)}
+.mini .delta{font-size:12px;color:var(--muted);min-height:1em}
+.shelf-panel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px - env(safe-area-inset-top,0px));grid-template-rows:auto auto auto auto minmax(0,1fr)}
+@media (max-width:980px){.shelf-panel{position:static;max-height:none}.shelf{max-height:60vh}}
+.panel-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#search{width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.chipbtn{font-size:12.5px;padding:4px 11px;border-radius:999px}
+.chipbtn[aria-pressed="true"]{background:var(--fg);color:#fff;border-color:var(--fg)}
+.shelf{display:grid;gap:8px;overflow:auto;padding:2px 4px 2px 2px;border-radius:10px;min-height:0;align-content:start}
+.shelf.dropping,.term.dropping{background:var(--drop);outline:2px dashed var(--accent);outline-offset:-2px}
+.group-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.group-h::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* module card */
+.mod{--c:var(--other);--cs:var(--other-soft);position:relative;display:grid;gap:6px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);
+  border-radius:9px;padding:9px 10px 9px 11px;cursor:grab;user-select:none;touch-action:manipulation}
+.mod:hover{border-color:var(--c)}
+.mod.must{border:2.5px solid var(--c);border-left-width:6px;padding:8px 9px 8px 10px}
+.must-tag{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--c);padding:2px 7px;border-radius:5px;white-space:nowrap}
+.must-tag::before{content:"\2605"}
+.opt-tag{display:inline-flex;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);padding:2px 7px;border-radius:5px;white-space:nowrap}
+.mod.dragging{opacity:.4}
+.mod.locked{cursor:default;background:var(--bg)}
+.mod.isplanned{background:var(--cs)}
+.c-core{--c:var(--core);--cs:var(--core-soft)} .c-ai{--c:var(--ai);--cs:var(--ai-soft)} .c-cyber{--c:var(--cyber);--cs:var(--cyber-soft)} .c-uni{--c:var(--uni);--cs:var(--uni-soft)} .c-other{--c:var(--other);--cs:var(--other-soft)}
+.mod .r1{display:flex;align-items:center;gap:7px;min-width:0}
+.mod .r1 .code{flex:none}
+.mod .cub{margin-left:auto;font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.mod .name{font-size:13.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.mod .facts{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.mod .foot{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--muted)}
+.mod.compact{padding:7px 9px;gap:4px}
+.mod.compact .name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* badges and meters */
+.how{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.05em;padding:2px 7px;border-radius:5px;white-space:nowrap;flex:none}
+.how-BID{background:var(--fg);color:#fff}
+.how-PLACED{background:var(--accent);color:#fff}
+.how-PASG{color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--fg)}
+.how-APPLY{color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.how-DONE{background:var(--sunk);color:var(--muted)}
+.meter{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.meter .pips{display:inline-flex;gap:2px}
+.meter .pips i{width:7px;height:9px;border-radius:2px;background:var(--line)}
+.meter.na{color:var(--faint)}
+.meter.diff.l1 .pips i:nth-child(-n+1),.meter.diff.l2 .pips i:nth-child(-n+2){background:var(--ok)}
+.meter.diff.l3 .pips i:nth-child(-n+3){background:var(--warn)}
+.meter.diff.l4 .pips i:nth-child(-n+4),.meter.diff.l5 .pips i:nth-child(-n+5){background:var(--bad)}
+.meter.proj.l1 .pips i:nth-child(-n+1),.meter.proj.l2 .pips i:nth-child(-n+2),.meter.proj.l3 .pips i:nth-child(-n+3),.meter.proj.l4 .pips i:nth-child(-n+4),.meter.proj.l5 .pips i:nth-child(-n+5){background:var(--proj)}
+.exam{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.exam.yes{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.exam.likely{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.exam.no{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.exam.na{background:var(--sunk);color:var(--faint)}
+.av{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.av-T1{background:#fde7c7;color:#7a4300}
+.av-T2{background:#d9e6fb;color:#1c4a8f}
+.av-both{background:var(--sunk);color:var(--muted)}
+.av-S{background:#e5f3dc;color:#2f6416}
+.term.can-drop{outline:2px solid var(--ok);outline-offset:-2px}
+.term.cant-drop{opacity:.45}
+.term.cant-drop::after{content:"Not usually offered this term";font-size:12px;color:var(--bad);font-weight:600;text-align:center}
+.chip{display:inline-flex;align-items:center;font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.chip.planned{background:var(--c);color:#fff;font-weight:600}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:12.5px;color:var(--muted);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.keyrow .grp{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.keyrow .lab{font-weight:600;color:var(--fg)}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.term{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;display:grid;gap:7px;align-content:start;min-height:160px}
+.term.summer{border-style:dashed;background:transparent}
+.term.final{border:2px solid var(--accent)}
+.term.blocked{opacity:.85}
+.term .th{display:grid;gap:4px}
+.term .th1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.term .th1 b{font-size:14.5px;font-weight:600}
+.term .cu{font-family:var(--mono);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.term .th2{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--muted);align-items:center}
+.load{height:5px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.load i{display:block;height:100%;background:var(--accent)}
+.load.over i{background:var(--bad)}
+.finaltag{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--accent);padding:1px 7px;border-radius:4px}
+.empty{font-size:12.5px;color:var(--faint);border:1.5px dashed var(--line);border-radius:8px;padding:14px;text-align:center}
+
+/* checks */
+.issues{display:grid;gap:6px}
+.issue{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;font-size:13.5px;padding:8px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.issue .sev{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.issue.bad .sev{color:var(--bad)} .issue.warn .sev{color:var(--warn)} .issue.info .sev{color:var(--muted)} .issue.okk .sev{color:var(--ok)}
+
+/* requirements */
+.reqgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.reqcol{display:grid;gap:0;align-content:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.reqcol h3{padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+.req{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 10px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:start}
+.req:last-child{border-bottom:0}
+.req .ic{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;margin-top:2px}
+.req .ic.ok{background:var(--ok)} .req .ic.no{background:var(--bad)} .req .ic.mid{background:var(--warn)}
+.req .nm{font-weight:500}
+.req .ct{font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap;padding-top:2px}
+.req .det{grid-column:2/-1;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.note{font-size:12.5px;color:var(--muted);max-width:100ch}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(23,33,29,.28);z-index:20}
+.drawer{position:fixed;z-index:21;right:0;top:0;bottom:0;width:min(460px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(23,33,29,.12);
+  padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) 22px;overflow:auto;display:grid;gap:16px;align-content:start}
+.drawer .dh{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.drawer h2{font-size:19px;line-height:1.3}
+.drawer .eyebrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.dsec{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.wl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wl div{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.wl b{font-size:15px;color:var(--fg);font-weight:600}
+.kv{display:grid;grid-template-columns:118px minmax(0,1fr);gap:7px 12px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.drawer select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
+.desc{font-size:14.5px;line-height:1.65}
+.obs{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 7px;border-radius:5px;background:#ece6fb;color:#4b2a91;text-decoration:none;white-space:nowrap;flex:none}
+.obs:hover{background:#4b2a91;color:#fff}
+.obs::before{content:"";width:7px;height:9px;background:currentColor;clip-path:polygon(50% 0,100% 30%,85% 100%,15% 100%,0 30%)}
+.nlinks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nlinks a{font-size:13.5px;font-weight:600;padding:8px 14px;border-radius:8px;text-decoration:none;border:1px solid var(--line);color:var(--fg)}
+.nlinks a.pri{background:#4b2a91;border-color:#4b2a91;color:#fff}
+.tip{position:fixed;z-index:30;max-width:320px;background:var(--fg);color:#fff;font-size:12.5px;line-height:1.5;padding:9px 11px;border-radius:8px;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.load i{transition:width .25s ease}}
+/* v2: one-screen layout. Top bar with key numbers and actions; three columns (modules | year-by-term board | tabs for progress, requirements, checks). Dense one-line cards on the board. */
+body{padding-block:12px 16px}
+.app{max-width:1680px;margin:0 auto;display:grid;gap:10px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:38px;height:38px;flex:none}
+.brand h1{font-size:19px;line-height:1.15}
+.brand p{font-size:12px;color:var(--muted)}
+.top .tiles{flex:1 1 520px;display:flex;flex-wrap:wrap;gap:6px;background:none;border:0;border-radius:0;overflow:visible}
+.top .tile{border:1px solid var(--line);border-radius:9px;padding:4px 10px;display:flex;align-items:baseline;gap:6px;background:var(--bg)}
+.top .tile .k{font-size:11.5px}
+.top .tile .v,.top .tile .v.sm{font-size:14.5px;line-height:1.3}
+.presets{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--bg)}
+.presets .lab{font-size:12px;color:var(--muted);padding:0 6px 0 10px;display:inline-flex;align-items:center;gap:5px}
+.presets>button{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;padding:7px 11px;font-size:12.5px}
+.presets>button:hover{background:var(--accent-soft)}
+.qbtn{width:20px;height:20px;padding:0;border-radius:50%;font-size:11.5px;font-weight:700;line-height:1;display:inline-grid;place-items:center;color:var(--accent);border:1px solid var(--accent);background:var(--surface)}
+.pop{position:absolute;z-index:25;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(23,33,29,.18);padding:14px 16px;font-size:13.5px;display:grid;gap:8px}
+.pop b{font-weight:600}
+.rmsg{font-size:13px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rmsg .bar{flex:1 1 160px;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.rmsg .bar i{display:block;height:100%;background:var(--accent)}
+.rmsg.err{border-color:var(--bad);color:var(--bad)}
+.cols{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.side{align-content:start}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2.5px solid transparent;border-radius:0;background:none;padding:7px 9px;font-size:13px;color:var(--muted);font-weight:500}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.tabs .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;font-size:11px;background:var(--sunk);color:var(--muted);text-align:center}
+.tabs .n.bad{background:var(--bad);color:#fff}
+.tabbody{display:grid;gap:12px;align-content:start;min-height:0}
+.side .reqgrid{grid-template-columns:minmax(0,1fr)}
+.cu-row{display:flex;justify-content:space-between;align-items:baseline}
+.cu-row .cu-big{font-size:22px}
+details.legend{margin-left:auto}
+details.legend summary{cursor:pointer;font-size:12.5px;color:var(--accent);font-weight:600}
+details.legend[open]{flex-basis:100%}
+details.legend .keyrow{margin-top:8px}
+.board{grid-template-columns:30px repeat(3,minmax(0,1fr));gap:8px;align-content:start}
+.bh{font-size:11.5px;font-weight:600;color:var(--muted);padding:0 2px}
+.yl{font-size:11.5px;font-weight:700;color:var(--muted);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;display:grid;place-items:center;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+.sst{display:grid;gap:8px;align-content:start}
+.term{min-height:0;padding:7px;gap:5px;grid-template-columns:minmax(0,1fr)}
+.board>*,.term>*,.sst>*{min-width:0}
+.term .th1 b{font-size:13px}
+.term .when{font-size:11.5px;color:var(--muted);margin-right:auto;margin-left:6px}
+.term .th2{font-size:11.5px}
+.term .why{cursor:help;color:var(--accent);font-weight:600}
+.empty{padding:8px;font-size:12px}
+.exrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted);padding:6px 8px;border:1px dashed var(--line);border-radius:9px}
+.mod.xchip{display:inline-flex;padding:1px 8px;border-width:1px;border-left-width:3px;border-radius:6px;font-family:var(--mono);font-size:11.5px;font-weight:600;cursor:pointer;gap:0}
+.mod.dense{display:block;padding:4px 7px 4px 8px;border-left-width:4px;border-radius:7px}
+.mod.dense.must{border-width:1px;border-left-width:4px;padding:4px 7px 4px 8px}
+.mod.dense .r1{gap:5px}
+.mod.dense .code{font-size:11.5px}
+.mod.dense .nm1{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.mod.dense .errmsg{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ind{display:inline-flex;gap:4px;align-items:center;flex:none}
+.mod.dense .obs{font-size:0;padding:4px 5px;gap:0}
+.ind i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.ind .st{width:auto;height:auto;font-style:normal;font-size:11px;color:var(--c);font-weight:700}
+.ind .ex{width:auto;height:auto;border-radius:3px;font-style:normal;font-size:9.5px;font-weight:700;padding:0 3px;color:var(--bad);box-shadow:inset 0 0 0 1px currentColor}
+.card{position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%)}
+.card:hover::before{opacity:1}
+@media (prefers-reduced-motion:reduce){.card::before{display:none}}
+.c-brk{--c:#1f7a8c;--cs:#dcf0f3}
+.ind .pj{width:auto;height:auto;border-radius:3px;font-style:normal;font-size:9.5px;font-weight:700;padding:0 3px;color:#fff;background:var(--proj)}
+.mod.dense.isproj{background:linear-gradient(90deg,var(--surface) 70%,color-mix(in srgb,var(--proj) 10%,var(--surface)))}
+.term.slim{padding:5px 7px;gap:3px}
+.term.slim .load,.term.slim .th2{display:none}
+.term.slim .empty{padding:3px;font-size:11px;border-width:1px}
+.ci{width:14px;height:14px;flex:none;fill:none;stroke:var(--c,currentColor);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.group-h{color:var(--c,var(--muted))}
+.group-h .ci{width:15px;height:15px}
+.group-h .gn{font-weight:600;color:var(--muted);letter-spacing:0}
+.tbn{display:inline-flex;align-items:center;gap:6px}
+.how-NOW{color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.how-SELF{color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line)}
+.term.isnow{border:2px solid var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.term.isdone{background:color-mix(in srgb,var(--ok) 7%,var(--bg));border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.term.isdone .mod{opacity:.78}
+.nowtag{font-size:10.5px;font-weight:700;color:#fff;background:var(--accent);padding:1px 7px;border-radius:4px}
+.endtag{font-size:10.5px;font-weight:700;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn);padding:0 6px;border-radius:4px}
+.tdone{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);cursor:pointer}
+.tdone input{width:15px;height:15px;accent-color:var(--ok);margin:0}
+.xbtn{padding:0 6px;font-size:13px;line-height:20px;border-radius:6px;color:var(--muted)}
+.term .th1{flex-wrap:wrap;row-gap:2px;align-items:center}
+.mod .r1{flex-wrap:wrap}
+.mod.dense .r1{flex-wrap:nowrap}
+.wl div{min-width:0}
+.wl .meter{white-space:normal;flex-wrap:wrap}
+.cols *,.drawer *{min-width:0}
+#keyBox{display:grid;gap:8px;margin-top:8px;font-size:12.5px;color:var(--muted);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#keyBox .grp{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+#keyBox .lab{font-weight:600;color:var(--fg);min-width:110px}
+#keyBox .it{display:inline-flex;align-items:center;gap:5px}
+@media (min-width:1100px){
+  body{height:100vh;overflow:hidden;padding-block:12px}
+  .app{height:calc(100vh - 24px);grid-template-rows:auto auto minmax(0,1fr)}
+  .cols{grid-template-columns:270px minmax(0,1fr) 310px;min-height:0}
+  .cols>.card{min-height:0;height:100%}
+  .shelf-panel{position:static;max-height:none;grid-template-rows:auto auto auto minmax(0,1fr)}
+  .boardp{grid-template-rows:auto minmax(0,1fr)}
+  .boardp .board{overflow:auto;min-height:0;padding-right:4px}
+  .side{grid-template-rows:auto minmax(0,1fr)}
+  .side .tabbody{overflow:auto;padding-right:4px}
+}
+@media (max-width:1099px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}.bh0,.yl{display:none}}
+@media (max-width:700px){.board{grid-template-columns:minmax(0,1fr)}.bh{display:none}}
+</style>
+
+<div class="app">
+  <header class="top" style="grid-row:1">
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b6b5c"/><rect x="10" y="14" width="24" height="9" rx="3" fill="#fff"/><rect x="19" y="27.5" width="26" height="9" rx="3" fill="#ebe8fc"/><rect x="28" y="41" width="26" height="9" rx="3" fill="#f9e6e0"/><circle cx="49" cy="18.5" r="5" fill="#ffd166"/></svg><div><h1>CS Degree Planner</h1><p>BSc CS, AI and Cyber tracks</p></div></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="actions">
+      <div class="presets" role="group" aria-label="Start from a plan"><span class="lab">Start from <button type="button" class="qbtn" id="btnWhat" aria-expanded="false" aria-controls="whatPop" title="What do these plans mean?">?</button></span><button id="btnReset" type="button" data-tip="Balanced plan: the same courses as the SMU-checked plan, moved between terms so no single term stacks several hard or project-heavy modules. Loading it replaces how you've arranged your terms.">Balanced</button><button id="btnVer" type="button" data-tip="SMU-checked plan: the exact plan you tested in OASIS What-If on 29 Oct 2026. What-If is SMU's degree checker: it tests a pretend list of courses against your degree rules without enrolling you, and this plan met every requirement. Loading it replaces how you've arranged your terms.">SMU-checked</button><button id="btnClear" type="button" data-tip="Empty: keeps only what's done or locked in (exemptions, this term, Term 2 and OCSP) so you can plan from scratch.">Empty</button></div>
+      <button id="btnRefresh" class="primary" type="button" title="Pull the latest bids, class listings and exam dates from BOSS through your afterclass connector">&#x21bb; Refresh data</button>
+      <button id="btnInstall" type="button" hidden>Install app</button>
+    </div>
+  </header>
+  <div class="pop" id="whatPop" hidden role="dialog" aria-label="What the starting plans mean">
+    <p><b>SMU-checked plan.</b> SMU's student system OASIS has a tool called <b>What-If</b>. You give it a pretend list of courses and it checks them against your degree rules, without enrolling you in anything. You ran this plan through it on 29 Oct 2026 and it met every degree requirement.</p>
+    <p><b>Balanced plan.</b> The same courses, moved between terms so no single term stacks up hard or project-heavy modules.</p>
+    <p><b>Empty.</b> Keeps only what's done or locked in (exemptions, this term, Term 2 and OCSP), so you can plan from scratch.</p>
+    <p class="muted" style="font-size:12.5px">Loading a plan replaces how you've arranged your terms.</p>
+  </div>
+  <div class="rmsg" id="rmsg" style="grid-row:2" hidden></div>
+  <div class="cols" style="grid-row:3">
+    <section class="card panel shelf-panel" aria-labelledby="catH">
+      <div class="panel-h"><h2 id="catH">Modules</h2><span class="muted" style="font-size:12px">Not yet planned</span></div>
+      <input id="search" type="search" placeholder="Search code or topic" autocomplete="off">
+      <div class="filters" id="filters"></div>
+      <div class="shelf" id="shelf" data-drop="shelf"></div>
+    </section>
+    <section class="card panel boardp" aria-labelledby="tlH">
+      <div class="panel-h"><h2 id="tlH">Your terms</h2><span class="muted" style="font-size:12px">Drag modules onto a term, or back to the list to unplan. Click one for details.</span><details class="legend"><summary>Key</summary><div id="keyBox"></div><div class="keyrow" hidden>
+          <span class="grp"><span class="lab">On the board</span><span class="ind"><i class="st" style="--c:var(--fg)">&#9733;</i></span>required <span class="ind"><i class="ex">E</i></span>final exam <span class="ind"><i style="background:var(--ok)"></i><i style="background:var(--warn)"></i><i style="background:var(--bad)"></i></span>difficulty, easy to hard</span>
+          <span class="grp"><span class="lab">Notes</span><span class="obs">Vault</span>opens your Obsidian vault</span>
+        </div></details></div>
+      <div class="board" id="board"></div>
+    </section>
+    <aside class="card panel side" aria-label="Progress, requirements and checks">
+      <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="P" aria-selected="true">Progress</button><button type="button" role="tab" data-tab="R" aria-selected="false">Requirements<span class="n" id="nR"></span></button><button type="button" role="tab" data-tab="C" aria-selected="false">Checks<span class="n" id="nC"></span></button></div>
+      <div class="tabbody" id="tabP">
+        <div class="cu-row"><h2 id="sumH">Course units</h2><span class="cu-big" id="cuBig"></span></div>
+        <div class="seg" id="seg" role="img"></div>
+        <div class="seg-legend" id="segLegend"></div>
+        <div class="mini" id="mini" aria-live="polite"></div>
+        <details class="legend" style="margin-left:0" hidden><summary>Full key</summary><div class="keyrow">
+          <span class="grp"><span class="lab">Enrol</span><span class="how how-BID">BID</span><span class="how how-PASG">PASG</span><span class="how how-APPLY">APPLY</span><span class="how how-PLACED">DONE</span></span>
+          <span class="grp"><span class="lab">Difficulty</span><span class="meter diff l2"><span class="pips"><i></i><i></i><i></i><i></i><i></i></span>easy</span><span class="meter diff l4"><span class="pips"><i></i><i></i><i></i><i></i><i></i></span>hard</span></span>
+          <span class="grp"><span class="lab">Projects</span><span class="meter proj l1"><span class="pips"><i></i><i></i><i></i><i></i><i></i></span>light</span><span class="meter proj l5"><span class="pips"><i></i><i></i><i></i><i></i><i></i></span>heavy</span></span>
+          <span class="grp"><span class="lab">Need</span><span class="must-tag" style="--c:var(--fg)">Required</span><span class="opt-tag">Elective</span></span>
+          <span class="grp"><span class="lab">Runs in</span><span class="av av-T1">T1 only</span><span class="av av-T2">T2 only</span><span class="av av-both">T1 and T2</span><span class="av av-S">Summer</span></span>
+          <span class="grp"><span class="lab">Notes</span><span class="obs">Vault</span>opens your Obsidian vault</span>
+          <span class="grp"><span class="lab">Final exam</span><span class="exam yes">Exam</span><span class="exam no">No exam</span></span>
+          <span class="grp"><span class="lab">Track</span><span class="sw" style="background:var(--core)"></span>Core<span class="sw" style="background:var(--ai)"></span>AI<span class="sw" style="background:var(--cyber)"></span>Cyber<span class="sw" style="background:var(--uni)"></span>Uni core<span class="sw" style="background:var(--other)"></span>Other</span>
+        </div></details>
+      </div>
+      <div class="tabbody" id="tabR" hidden>
+        <div class="panel-h"><h2 id="reqH">Degree requirements</h2><span class="muted" id="reqSum" style="font-size:13px"></span></div>
+        <div class="reqgrid" id="reqs"></div>
+        <p class="note">Refresh data pulls the latest bid results, next term's class listings and exam dates from BOSS through your afterclass connector; reviews and requirements don't change with it. Checks follow the What-If report (SMU's degree checker in OASIS) run on 29 Oct 2026, which showed the major satisfied with the verified plan. SMU's advisement rules are "under revision", so confirm in OASIS (Curriculum Worksheet, then What-If) before bidding. Term availability comes from past offerings, AY2022-23 to AY2026-27. Difficulty and project ratings are estimates from student reviews on afterclass. A web search of Reddit, SMU pages and student blogs (29 Oct 2026) found no further public reviews to refine them; only official SMU details were added. Exam info comes from class listings and reviews. Bid figures are past Round 1 and 1A medians for section G1. Your choices are saved in this browser only.</p>
+      </div>
+      <div class="tabbody" id="tabC" hidden><h2 id="chkH">Checks</h2><div class="issues" id="issues"></div></div>
+    </aside>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="dTitle"></aside>
+<div class="tip" id="tip" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-core" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M19 14l.8 2.2 2.2.8-2.2.8L19 20l-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+<symbol id="i-cyber" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-uni" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/></symbol>
+<symbol id="i-other" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-brk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+</svg>
+
+<script>
+const DESC=/*DESC*/{"CS101": "Introduces basic programming and problem solving in C, with emphasis on clear, robust code, top-down design, testing and debugging.", "IS112": "Covers relational database theory, data modelling, database design and implementation, plus basic concepts of unstructured versus structured data, through exercises and a project.", "COR1201": "Introduces elementary functions and core calculus concepts, applying them to model and solve business and management problems using examples rather than proofs.", "CS440": "Covers cryptography, public key infrastructure, network security, authentication, access control, web security and malware basics, with hands-on exercises and group projects.", "IS113": "Teaches building a database-driven web application in PHP, also covering HTTP, HTML, CSS and JavaScript through a semester-long project.", "IS114": "Explores computing hardware, software and networking by building a networked system from physical devices to the cloud, ending in a societal-challenge design project.", "CS104": "Introduces discrete mathematics for computing: logic, number theory, recursion, sets, functions, combinatorics and graphs, taught through lectures and tutorials.", "IS211": "Introduces human-computer interaction principles, user requirements gathering, UI programming, evaluation techniques and prototyping tools, culminating in a UI design project.", "COR3001": "Examines ethical, theoretical and practical debates around a yearly global theme, with students choosing sub-themes taught through different disciplinary lenses and shared readings.", "CS102": "Teaches object-oriented programming in Java in depth, emphasising clean, efficient code and choosing suitable data structures and algorithms.", "CS105": "Introduces probability and statistics, including random variables, limit theorems, regression and inference, as a foundation for data science and machine learning.", "CS106": "Introduces computer architecture and the hardware-software interface, including embedded system architectures and hands-on embedded programming in C.", "COR2264": "Examines energy transition technologies, pathways and their environmental and social trade-offs, including renewables, carbon management, critical minerals and energy justice, for non-specialists.", "CS103": "Introduces linear algebra foundations and their relevance to computing, preparing students for numeric methods in machine learning and data analytics.", "CS201": "Covers algorithm efficiency, abstract data types and their data structure implementations, and strategies like divide-and-conquer and recursion, using Java.", "CS202": "Covers algorithm design paradigms (greedy, divide and conquer, dynamic programming), intractability and NP, and randomised and approximation algorithms, using Python.", "CS203": "Covers web and microservices development, software design, agile processes and project management through a team-built web application.", "CS204": "Covers computer networking fundamentals, including switching, signalling, transmission, TCP/UDP/IP protocols and wireless technologies, with hands-on building and analysis of simple networks.", "CS205": "Introduces operating system concepts and design, covering process, memory, storage and file management, scheduling and synchronisation, using Android for system programming.", "CS206": "Introduces software product management concepts and the product life cycle, building hands-on skills through instruction, term projects and presentations.", "CS301": "Covers analysing, designing and implementing IT solution architectures, turning business requirements and software qualities into implementable artefacts through hands-on design.", "CS302": "Covers DevOps practices for building, testing, deploying and maintaining software, including microservices and CI/CD pipelines with containerisation and orchestration.", "CS480": "A team project in which Computer Science students build a sponsor-defined proof-of-concept application or research system, applying full software development and project management skills.", "CS470": "Introduces students to academic research in computer science through hands-on work on research problems.", "CS420": "A breadth course covering AI search, probabilistic graphical models, planning under uncertainty, multi-agent systems, image processing and natural language processing.", "CS421": "Covers machine learning theory and algorithms, including supervised and unsupervised learning, support vector machines and deep learning methods.", "CS422": "Teaches core concepts and practice for reasoning, planning and learning in AI systems that operate under uncertainty.", "CS423": "Covers search and optimisation for AI, spanning discrete and continuous problems, heuristic and exact methods, including shortest paths, TSP, and linear and convex programming.", "CS424": "Introduces the mathematics and machine learning methods behind computer vision, including deep learning, linear algebra, statistics and multi-view geometry, using Python.", "CS425": "Covers natural language processing, understanding and generation methods for building conversational systems such as question answering, chatbots, assistants and translation.", "CS426": "Introduces agent-based modelling and simulation for studying business and social systems, with hands-on model building, validation and interpretation in NetLogo.", "CS427": "Examines AI safety and security risks such as adversarial, backdoor and privacy attacks, bias and interpretability, and methods to evaluate and mitigate them.", "CS441": "Covers security protocols, network, web and application security and industry standards, linking technical principles to real-world applications and case studies.", "CS442": "Introduces access control techniques for data security and privacy on mobile platforms (Android, SELinux) and in the cloud (PKI, IBE, attribute-based encryption).", "CS443": "Teaches fundamental concepts and hands-on skills for analysing and protecting software programs and computer systems, assessed mainly through projects.", "CS444": "Analyses information security as a policy and business issue, combining technical countermeasures, economic theory, case studies and data analysis.", "CS445": "Covers tactical, operational and strategic cyber threat intelligence for understanding attacker behaviour and improving threat hunting and incident response.", "CS446": "Teaches penetration testing and offensive security tools and methods, ethics and reporting standards through hands-on work including a mock engagement.", "CS447": "Introduces IT auditing and data protection, covering IT controls, risk, compliance and frameworks like GDPR, ISO 27001, COBIT and Singapore's PDPA.", "CS448": "Covers principles and practice of identifying, preserving, analysing and presenting digital evidence across filesystems, networks and mobile/cloud environments, including legal and ethical issues.", "CS449": "Introduces enterprise security operations using the attack lifecycle and MITRE ATT&CK to emulate adversaries in a lab and build layered defences through purple-team exercises.", "COR3301": "Examines ethical and social responsibility issues in business, critiquing Western and non-Western theories and developing moral reasoning for corporate dilemmas.", "COR1001": "A credit-bearing internship requirement where students apply their disciplinary knowledge in a workplace, supported by preparation modules and reflection activities for career planning.", "CS490": "A six-to-eight-month work-study placement in which students work four days a week at a company while taking two courses on campus.", "IS404": "A study trip to tech start-ups in an Asian hub, examining founders' challenges, local business culture and pitching, with lessons applied to starting tech ventures.", "COR-SSOC2227": "Introduces sustainability frameworks like the SDGs and Paris Agreement, focusing on six SDGs, climate literacy, social dimensions of sustainability and Singapore and Asian case studies.", "COR-INTS2240": "A multidisciplinary course on climate change covering the history of climate science, its links with humanity, organisational responses, and challenges like urban heat and extreme weather.", "COR2603": "Examines Singapore's socioeconomic challenges, such as ageing, inequality and global competition, and debates about its future direction, using blended learning."}/*END*/;
+const DIFF=/*DIFF*/{"CS101": {"d": 3.5, "n": 9, "r": 4.4, "why": "Tough without coding background; pointers hard; A requires heavy practice"}, "IS112": {"d": 3.5, "n": 20, "r": 4.45, "why": "Steep start; midterms/finals harder than exercises, needs much SQL practice"}, "COR1201": {"d": 3.5, "n": 20, "r": 3.85, "why": "Coursework easy to score but finals notoriously brutal, ugly numbers"}, "CS440": {"d": 2.5, "n": 7, "r": 3.29, "why": "Surface-level foundations, chill project; seen as manageable"}, "IS113": {"d": 3.0, "n": 20, "r": 4.55, "why": "Steepish learning curve, lots of practice; lab tests can be tough"}, "IS114": {"d": 2.0, "n": 4, "r": 5.0, "why": "Fairly basic IT overview; mainly memorisation, weekly labs"}, "CS104": {"d": 4.0, "n": 10, "r": 4.1, "why": "Abstract proof-heavy math; hardest Y1S1 mod, difficult exams"}, "IS211": {"d": 3.5, "n": 20, "r": 4.05, "why": "Project-heavy with weekly deadlines; strict marking, vague MCQ finals"}, "COR3001": {"d": 3.0, "n": 20, "r": 3.75, "why": "Many readings, competitive class participation; prof-dependent grading"}, "CS102": {"d": 3.5, "n": 10, "r": 4.4, "why": "Challenging finals and lab tests; sizeable project needing early start"}, "CS105": {"d": 2.5, "n": 4, "r": 4.25, "why": "Lenient grading, cheatsheet finals not hard; very competitive curve"}, "CS106": {"d": 4.0, "n": 3, "r": 3.0, "why": "Very technical, content-heavy; weekly quizzes, requires grinding"}, "COR2264": {"d": null, "n": 0, "r": null, "why": ""}, "CS103": {"d": 4.5, "n": 3, "r": 2.67, "why": "Difficult math content, killer quizzes; about 6 hours weekly needed"}, "CS201": {"d": 3.0, "n": 1, "r": 5.0, "why": "Interesting algorithms content, fun project; understand concepts"}, "CS202": {"d": null, "n": 2, "r": 1.0, "why": ""}, "CS203": {"d": 4.5, "n": 6, "r": 3.0, "why": "Insane workload; very heavy SMU-X project, team-dependent grade"}, "CS204": {"d": 2.0, "n": 4, "r": 4.75, "why": "Theory-based, not heavy; workload very manageable"}, "CS205": {"d": 4.0, "n": 3, "r": 3.67, "why": "Many assignments; difficult exams, class average around C+"}, "CS206": {"d": 3.0, "n": 2, "r": 4.0, "why": "Group-dependent product project, time-consuming; workload doable"}, "CS301": {"d": 3.5, "n": 19, "r": 4.63, "why": "Heavy project plus AWS cert exam prep; content not easy"}, "CS302": {"d": null, "n": 0, "r": null, "why": ""}, "CS480": {"d": null, "n": 0, "r": null, "why": ""}, "CS470": {"d": null, "n": 0, "r": null, "why": ""}, "CS420": {"d": 3.0, "n": 2, "r": 4.5, "why": "Broad AI fundamentals; finals hard to finish in time"}, "CS421": {"d": null, "n": 0, "r": null, "why": ""}, "CS422": {"d": 4.5, "n": 4, "r": 3.5, "why": "Technically deep, students get lost midway; exams harder than practice"}, "CS423": {"d": 2.5, "n": 2, "r": 5.0, "why": "Content easy to digest; weekly assessments keep you consistent"}, "CS424": {"d": 3.5, "n": 1, "r": 3.0, "why": "Learn a lot; GPU-heavy assignments demand camping in school"}, "CS425": {"d": 2.5, "n": 2, "r": 3.0, "why": "Assignments very doable, no exams; strict on following instructions"}, "CS426": {"d": 3.0, "n": 1, "r": 4.0, "why": "Coding-heavy, steep game theory; open-book quizzes, no exam"}, "CS427": {"d": null, "n": 0, "r": null, "why": ""}, "CS441": {"d": 4.5, "n": 10, "r": 2.3, "why": "Stingy strict grading, difficult project and exam; hard to score"}, "CS442": {"d": 2.5, "n": 3, "r": 4.67, "why": "Theoretical, curved midterms; fun project done in under two weeks"}, "CS443": {"d": 3.5, "n": 3, "r": 4.0, "why": "Quite heavy; lab quizzes dominate grade, little practice material"}, "CS444": {"d": 3.5, "n": 1, "r": 5.0, "why": "Very dry; must study really hard to understand"}, "CS445": {"d": 3.5, "n": 4, "r": 4.0, "why": "High-effort: weekly presentations, big group project, hard CTF quiz"}, "CS446": {"d": 2.5, "n": 3, "r": 4.33, "why": "Decent workload, B+ minimum promised; self-study pentest portion"}, "CS447": {"d": null, "n": 0, "r": null, "why": ""}, "CS448": {"d": null, "n": 0, "r": null, "why": ""}, "CS449": {"d": null, "n": 0, "r": null, "why": ""}, "COR3301": {"d": 2.5, "n": 20, "r": 3.9, "why": "Generally manageable; readings and heavy class participation, prof-dependent"}, "COR1001": {"d": null, "n": 0, "r": null, "why": ""}, "CS490": {"d": null, "n": 0, "r": null, "why": ""}, "IS404": {"d": 1.5, "n": 1, "r": 5.0, "why": "Pass/fail study trip; few meetings, light coordination tasks"}, "COR-SSOC2227": {"d": null, "n": 0, "r": null, "why": ""}, "COR-INTS2240": {"d": null, "n": 0, "r": null, "why": ""}, "COR2603": {"d": 2.0, "n": 14, "r": 5.0, "why": "Manageable workload, short readings; reviews mix several course topics"}}/*ENDDIFF*/;
+const EXTRA={"SSP-S":{"t":"Details from SMU's Short-Term Study Programme page (checked 2 Dec 2026).","s":["https://geo.smu.edu.sg/study-abroad/short-term-study-programme"]},"SSP-W":{"t":"Details from SMU's Short-Term Study Programme page (checked 2 Dec 2026).","s":["https://geo.smu.edu.sg/study-abroad/short-term-study-programme"]},"SSP-1W":{"t":"Details from SMU's Short-Term Study Programme page (checked 2 Dec 2026).","s":["https://geo.smu.edu.sg/study-abroad/short-term-study-programme"]},"SUMX":{"t":"Details from SMU's Short-Term Study Programme page (checked 2 Dec 2026).","s":["https://geo.smu.edu.sg/study-abroad/short-term-study-programme"]},"GII":{"t":"Details from SMU's Institute of Innovation & Entrepreneurship (checked 2 Dec 2026).","s":["https://iie.smu.edu.sg/GII"]},"SMUXO":{"t":"Details from SMU-X (checked 2 Dec 2026).","s":["https://x.smu.edu.sg/new-smu-x/smu-x-overseas","https://computing.smu.edu.sg/undergraduate/academic-experience/global-exposure"]},"OCSP2":{"t":"SMU Centre for Social Responsibility.","s":["https://c4sr.smu.edu.sg/community-service-projects/overview"]},"IS463S":{"t":"Class times from BOSS via afterclass, Term 3B of AY2025-26. Check it runs again in 2027.","s":[]},"COR-CS2232":{"t":"Class times from BOSS via afterclass, Term 3B of AY2025-26. Check it runs again in 2027.","s":[]},"COR2222S":{"t":"Class times from BOSS via afterclass, Term 3B of AY2025-26. Check it runs again in 2027.","s":[]},"CS426":{"t":"Checked 29 Oct 2026. SMU's official course catalogue still lists CS426 as an active undergraduate course, tagged CS/IS Artificial Intelligence Track, 1 CU, graded, with NetLogo hands-on work and a self-chosen team project. BOSS's class search for the last academic year (AY2025-26) returns no CS426 class, and no section is listed for AY2026-27 Term 1 or Term 2. It last ran in AY2023-24 Term 2. Ask SCIS before relying on it.","s":["https://ccms.smu.edu.sg/courses/0006851"]},"CS480": {"t": "An SMU-X capstone in which teams build real-world projects for industry sponsors. Recent projects include work for PSA, a PayPal-related project and agentic AI tools (2025). Faculty listed: Daniel Lin and Kan Hwa Heng.", "s": ["https://x.smu.edu.sg/courses/computer-science-project-experience-1", "https://computing.smu.edu.sg/bsc-computer-science/academic-experience/projects"]}, "OCSP": {"t": "SMU's Global Exposure FAQ lists overseas community service projects among the SMU-organised activities that count toward Global Exposure.", "s": ["https://admissions.smu.edu.sg/faq/Global%20Exposure"]}, "IS404": {"t": "SMU lists study missions among the activities that fulfil Global Exposure, and grants or subsidies are often available.", "s": ["https://admissions.smu.edu.sg/faq/Global%20Exposure"]}, "COR1001": {"t": "The internship must be at least 10 weeks. An overseas internship can count toward Global Exposure as well.", "s": ["https://admissions.smu.edu.sg/faq/Global%20Exposure"]}, "CS420": {"t": "Your What-If report counts CS420 as your AI track compulsory course. The 2026 track sheet names CS421 instead, so this plan takes both.", "s": []}};
+const VROOT="";
+const VAULT={"COR3001":{v:"COR3001 - Big Questions Wealth & Poverty",f:"00 - Course Home"},"CS102":{v:"CS102 - Programming Fundamentals II",f:"00 - Course Home",gh:"cs102-vault"},"CS103":{v:"CS103 - Linear Algebra for Machine Learning",f:"00 - Course Home",gh:"cs103-vault"},"CS104":{v:"CS104 - Mathematical Foundations of Computing",gh:"cs104-vault"},"CS105":{v:"CS105 - Statistical Thinking for Data Science",f:"00 - Course Home",gh:"cs105-vault"},"CS106":{v:"CS106 - Computer Architecture",f:"00 - Course Home",gh:"cs106-vault"},"CS201":{v:"CS201 - Data Structures and Algorithms",f:"00 - Course Home",gh:"cs201-vault"},"CS202":{v:"CS202 - Design and Analysis of Algorithms",f:"00 - Course Home",gh:"cs202-vault"},"IS211":{v:"IS211 - Interaction Design & Prototyping",f:"00 - Course Home",gh:"is211-vault"}};
+const obsUrl=c=>{const o=VAULT[c];return o?`obsidian://open?vault=${encodeURIComponent(o.v)}${o.f?`&file=${encodeURIComponent(o.f)}`:""}`:null};
+const ghUrl=c=>VAULT[c]&&VAULT[c].gh?`https://github.com/slyf0xx97/${VAULT[c].gh}`:null;
+const vaultChip=c=>VAULT[c]?`<a class="obs" href="${obsUrl(c)}" target="_blank" rel="noopener" title="Open the ${c} vault in Obsidian" draggable="false">Vault</a>`:"";
+const WORK=/*WORK*/{"CS101": {"exam": "yes", "proj": 1, "projNote": "Quizzes and lab tests, no project"}, "IS112": {"exam": "yes", "proj": 3, "projNote": "Progressive database design project"}, "COR1201": {"exam": "yes", "proj": 2, "projNote": "Small project, weekly homework"}, "CS440": {"exam": "yes", "proj": 2, "projNote": "Light, chill project"}, "IS113": {"exam": "likely", "proj": 3, "projNote": "Team web app final project"}, "IS114": {"exam": "yes", "proj": 1, "projNote": "Weekly labs and quizzes"}, "CS104": {"exam": "yes", "proj": 1, "projNote": "Assignments only, no project"}, "IS211": {"exam": "yes", "proj": 4, "projNote": "Term-long team Figma prototyping project"}, "COR3001": {"exam": "no", "proj": 1, "projNote": "Essays and discussion, no group work"}, "CS102": {"exam": "yes", "proj": 3, "projNote": "Java team project (formerly SMU-X)"}, "CS105": {"exam": "yes", "proj": 3, "projNote": "Group Python data analysis project"}, "CS106": {"exam": "yes", "proj": 1, "projNote": "Weekly quizzes and labs"}, "COR2264": {"exam": "no", "proj": null, "projNote": ""}, "CS103": {"exam": "yes", "proj": 1, "projNote": "Quizzes and midterm, no project"}, "CS201": {"exam": "yes", "proj": 2, "projNote": "Small data structures project"}, "CS202": {"exam": "yes", "proj": null, "projNote": ""}, "CS203": {"exam": "yes", "proj": 5, "projNote": "Big SMU-X team software project"}, "CS204": {"exam": "yes", "proj": 2, "projNote": "Open-scope project, mostly theory"}, "CS205": {"exam": "yes", "proj": 3, "projNote": "Many assignments and projects"}, "CS206": {"exam": "likely", "proj": 5, "projNote": "Heavy team software product project"}, "CS301": {"exam": "yes", "proj": 4, "projNote": "Big SMU-X AWS team project"}, "CS302": {"exam": "yes", "proj": null, "projNote": ""}, "CS480": {"exam": "no", "proj": 5, "projNote": "Team capstone project"}, "CS470": {"exam": "no", "proj": null, "projNote": "Guided individual research"}, "CS420": {"exam": "yes", "proj": null, "projNote": ""}, "CS421": {"exam": "yes", "proj": null, "projNote": ""}, "CS422": {"exam": "yes", "proj": null, "projNote": ""}, "CS423": {"exam": "yes", "proj": null, "projNote": ""}, "CS424": {"exam": "yes", "proj": 2, "projNote": "GPU-heavy assignments"}, "CS425": {"exam": "no", "proj": 3, "projNote": "Assignments plus group project, no exam"}, "CS426": {"exam": "no", "proj": 3, "projNote": "Open-topic NetLogo project, no exam"}, "CS427": {"exam": "yes", "proj": null, "projNote": ""}, "CS441": {"exam": "yes", "proj": 3, "projNote": "Difficult group project and assignments"}, "CS442": {"exam": "yes", "proj": 2, "projNote": "Short mobile app vulnerability project"}, "CS443": {"exam": "no", "proj": 1, "projNote": "Labs-based assessment, 70% labs"}, "CS444": {"exam": "yes", "proj": null, "projNote": ""}, "CS445": {"exam": "no", "proj": 4, "projNote": "Group project plus weekly presentations"}, "CS446": {"exam": "yes", "proj": 3, "projNote": "Group project and practicals"}, "CS447": {"exam": "yes", "proj": null, "projNote": ""}, "CS448": {"exam": "yes", "proj": null, "projNote": ""}, "CS449": {"exam": "no", "proj": null, "projNote": ""}, "COR3301": {"exam": "yes", "proj": 2, "projNote": "Group presentation project"}, "COR1001": {"exam": "no", "proj": null, "projNote": "Internship"}, "CS490": {"exam": "no", "proj": null, "projNote": "Work-study"}, "IS404": {"exam": "no", "proj": null, "projNote": "Pass/fail study mission"}, "COR-SSOC2227": {"exam": "yes", "proj": null, "projNote": ""}, "COR-INTS2240": {"exam": "yes", "proj": null, "projNote": ""}, "COR2603": {"exam": "no", "proj": 4, "projNote": "SMU-X non-profit partner project"}}/*ENDWORK*/;
+const TERMS=[
+ {id:"Y1T1",label:"Year 1, Term 1",short:"Y1 T1",when:"Aug to Dec 2026",type:"T1"},
+ {id:"Y1W",label:"Winter break 2026",short:"Winter",when:"Dec 2026",type:"S",w:1},
+ {id:"Y1T2",label:"Year 1, Term 2",short:"Y1 T2",when:"Jan to Apr 2027",type:"T2"},
+ {id:"Y1S",label:"Summer 2027",short:"Summer 27",when:"May to Jul 2027",type:"S"},
+ {id:"Y2T1",label:"Year 2, Term 1",short:"Y2 T1",when:"Aug to Dec 2027",type:"T1"},
+ {id:"Y2W",label:"Winter break 2027",short:"Winter",when:"Dec 2027",type:"S",w:1},
+ {id:"Y2T2",label:"Year 2, Term 2",short:"Y2 T2",when:"Jan to Apr 2028",type:"T2"},
+ {id:"Y2S",label:"Summer 2028",short:"Summer 28",when:"May to Jul 2028",type:"S"},
+ {id:"Y3T1",label:"Year 3, Term 1",short:"Y3 T1",when:"Aug to Dec 2028",type:"T1"},
+ {id:"Y3W",label:"Winter break 2028",short:"Winter",when:"Dec 2028",type:"S",w:1},
+ {id:"Y3T2",label:"Year 3, Term 2",short:"Y3 T2",when:"Jan to Apr 2029",type:"T2"},
+ {id:"Y3S",label:"Summer 2029",short:"Summer 29",when:"May to Jul 2029",type:"S"},
+ {id:"Y4T1",label:"Year 4, Term 1",short:"Y4 T1",when:"Aug to Dec 2029",type:"T1"},
+ {id:"Y4T2",label:"Year 4, Term 2",short:"Y4 T2",when:"Jan to Apr 2030",type:"T2"}
+];
+const TI=Object.fromEntries(TERMS.map((t,i)=>[t.id,i]));
+const PLANNABLE=TERMS.filter(t=>TI[t.id]>=TI.Y1S).map(t=>t.id);
+const CATN={core:"Major core",ai:"AI track",cyber:"Cybersecurity track",uni:"University core and grad requirements",other:"Electives and other",brk:"Summer and winter breaks"};
+function ico(c){return `<svg class="ci c-${c}" aria-hidden="true"><use href="#i-${c}"/></svg>`}
+const TBI={"Major core":"core","AI track":"ai","Cyber track":"cyber","Major electives":"other","University core":"uni"};
+const C=[
+ {c:"CS101",n:"Programming Fundamentals I",cat:"core",lock:"EX"},
+ {c:"IS112",n:"Data Management",cat:"core",lock:"EX"},
+ {c:"COR1201",n:"Calculus",cat:"uni",lock:"EX"},
+ {c:"CS440",n:"Foundations of Cybersecurity",cat:"cyber",lock:"EX",cybc:1},
+ {c:"IS113",n:"Web Application Development I",cat:"other",lock:"EX",me:1},
+ {c:"IS114",n:"Computing Fundamentals",cat:"other",lock:"EX"},
+ {c:"XFE800",n:"Free Electives (exempted)",cat:"other",lock:"EX",cu:2,d:"Two free-elective CUs credited at admission."},
+ {c:"CS104",n:"Mathematical Foundations of Computing",cat:"core",lock:"Y1T1"},
+ {c:"IS211",n:"Interaction Design and Prototyping",cat:"core",lock:"Y1T1"},
+ {c:"COR3001",n:"Big Questions",cat:"uni",lock:"Y1T1"},
+ {c:"OCSP",n:"Community Service (OCSP)",cat:"uni",lock:"Y1W",ge:1,d:"Overseas Community Service Project over the December break. Clears the compulsory Community Service requirement (1 CU) and may count toward Global Exposure."},
+ {c:"CS102",n:"Programming Fundamentals II",cat:"core",lock:"Y1T2"},
+ {c:"CS105",n:"Statistical Thinking for Data Science",cat:"core",lock:"Y1T2"},
+ {c:"CS106",n:"Computer Architecture",cat:"core",lock:"Y1T2"},
+ {c:"COR2264",n:"Energy Transition Technologies, Trade-offs and Justice",cat:"uni",off:"T1T2",comm:1,sus:1,lock:"Y1T2",bid:"Bid won in Round 1."},
+ {c:"CS103",n:"Linear Algebra for Machine Learning",cat:"core",off:"T1",bid:"About e$15 in Round 1",def:"Y2T1"},
+ {c:"CS201",n:"Data Structures and Algorithms",cat:"core",off:"T1",pre:[["CS102"]],bid:"Usually pre-assigned in Year 2",def:"Y2T1"},
+ {c:"CS202",n:"Design and Analysis of Algorithms",cat:"core",off:"T2",pre:[["CS201"]],bid:"About e$21 in Round 1",def:"Y2T2"},
+ {c:"CS203",n:"Human-AI Collaborative Software Development",cat:"core",off:"T1T2",pre:[["CS102"]],bid:"About e$20 in Round 1",def:"Y2T2"},
+ {c:"CS204",n:"Computer Networks",cat:"core",off:"T1T2",bid:"About e$24 in Round 1, up to e$79 in Round 1A",def:"Y3T2"},
+ {c:"CS205",n:"Operating Systems",cat:"core",off:"T1",pre:[["CS102"],["CS106"]],bid:"About e$20 in Round 1",def:"Y2T1"},
+ {c:"CS206",n:"Software Product Management",cat:"core",off:"T1T2",pre:[["IS211"],["IS113","CS203"]],bid:"Usually pre-assigned in Year 2",def:"Y2T2"},
+ {c:"CS301",n:"Solution Architecture",cat:"core",off:"T1T2",co:"CS204",bid:"About e$33 in Round 1",def:"Y3T2"},
+ {c:"CS302",n:"DevOps Principles and Practices",cat:"core",off:"T1",pre:[["CS203"]],bid:"About e$35 in Round 1",def:"Y3T1"},
+ {c:"CS480",n:"CS Project Experience",cat:"core",off:"T1T2",pre:[["CS202"],["CS203"]],proj:1,def:"Y4T1"},
+ {c:"CS470",n:"Guided Research in Computer Science",cat:"core",off:"T1",pre:[["CS202"],["CS203"]],proj:1},
+ {c:"CS420",n:"AI Fundamentals",cat:"ai",off:"T1T2",pre:[["CS201"]],bid:"About e$16 in Round 1",def:"Y2T2"},
+ {c:"CS421",n:"Principles of Machine Learning",cat:"ai",off:"T1T2",pre:[["CS103"],["CS105"],["CS201"]],ai:1,bid:"About e$18 to e$22 in Round 1",def:"Y3T1"},
+ {c:"CS422",n:"Reasoning, Planning and Learning under Uncertainty",cat:"ai",off:"T1",pre:[["CS420"]],ai:1,bid:"About e$21 in Round 1",def:"Y3T1"},
+ {c:"CS423",n:"Heuristic Search and Optimisation",cat:"ai",off:"T1T2",pre:[["CS201","CS420"]],ai:1,bid:"About e$18 in Round 1",alt:"Runs in one term per year"},
+ {c:"CS424",n:"Generative AI for Vision",cat:"ai",off:"T2",pre:[["CS103"]],ai:1,bid:"About e$20 in Round 1"},
+ {c:"CS425",n:"Generative AI for Natural Language",cat:"ai",off:"T1",pre:[["CS420","CS421"]],ai:1,bid:"About e$21 in Round 1"},
+ {c:"CS426",n:"Agent-based Modeling and Simulation",cat:"ai",off:"T2",pre:[["CS201"]],ai:1,alt:"Not offered since AY2023-24 (checked 29 Oct 2026: no class in BOSS for AY2025-26, none listed for AY2026-27). Still active in SMU's course catalogue and tagged for the AI track"},
+ {c:"CS427",n:"AI Safety",cat:"ai",off:"T2",pre:[["CS420","CS421"]],ai:1,bid:"About e$30 in Round 1",def:"Y3T2"},
+ {c:"CS441",n:"Network Security",cat:"cyber",off:"T2",pre:[["CS440"]],cyb:1,bid:"About e$20 in Round 1",def:"Y3T2"},
+ {c:"CS442",n:"Data Security and Privacy",cat:"cyber",off:"T1",pre:[["CS440"],["IS112","CS105"]],cyb:1,bid:"About e$25 in Round 1",def:"Y3T1"},
+ {c:"CS443",n:"Software and Systems Security",cat:"cyber",off:"T2",pre:[["CS101"]],cyb:1,bid:"About e$36 in Round 1"},
+ {c:"CS444",n:"Strategic Cybersecurity Management",cat:"cyber",off:"T2",pre:[["CS440"],["IS112"]],cyb:1,bid:"About e$34 in Round 1"},
+ {c:"CS445",n:"Cyber Threat Intelligence",cat:"cyber",off:"T1T2",pre:[["IS112"],["CS440"]],cyb:1,bid:"About e$50 in Round 1, e$76 in Round 1A"},
+ {c:"CS446",n:"Offensive Cybersecurity",cat:"cyber",off:"T1T2",pre:[["CS440"]],cyb:1,bid:"About e$53 in Round 1, e$81 in Round 1A. Budget e$60 to e$85 and bid in Round 1, Window 1."},
+ {c:"CS447",n:"IT Audit and Data Protection",cat:"cyber",off:"T1",cyb:1,bid:"New in AY2026-27"},
+ {c:"CS448",n:"Digital Forensics",cat:"cyber",off:"T1",cyb:1,bid:"New in AY2026-27",def:"Y4T1"},
+ {c:"CS449",n:"Purple Teaming and Adversary Emulation",cat:"cyber",off:"T2",pre:[["CS440"]],cyb:1,bid:"New in AY2026-27"},
+ {c:"COR3301",n:"Ethics and Social Responsibility",cat:"uni",off:"T1T2",bid:"About e$28 in Round 1, e$65 in Round 1A",def:"Y2T1"},
+ {c:"COR1001",n:"Internship",cat:"uni",off:"S",intern:1,def:"Y2S"},
+ {c:"CS490",n:"CS Work-Study Elective",cat:"other",cu:2,off:"T1T2",pre:[["CS202"]],co:"CS301",intern:1,minCU:20,nofinal:1,alt:"20 to 24 week internship during a regular term"},
+ {c:"IS404",n:"Technology Entrepreneurship Study Mission (Asia)",cat:"uni",off:"T1T2S",sas:1,ge:1,nofinal:1,bid:"By application, not bidding. About $1,150 plus travel.",def:"Y2T2"},
+ {c:"COR-SSOC2227",n:"Sustainability and Society",cat:"uni",off:"T1T2",comm:1,sus:1,alt:"Tags not verified in BOSS",bid:"About e$20 in Round 1"},
+ {c:"COR-INTS2240",n:"Climate Change: Past, Present and Future",cat:"uni",off:"T1T2",comm:1,sus:1,alt:"Tags not verified in BOSS",bid:"About e$15 in Round 1"},
+ {c:"COR2603",n:"Singapore: Imagining the Next Fifty Years",cat:"uni",off:"T1T2",comm:1,sas:1,alt:"Tags not verified in BOSS"},
+ {c:"SSP-S",n:"Short-Term Study Programme abroad, summer (2 weeks)",cat:"brk",act:1,off:"S",ge:1,cu:1,how:["APPLY","APPLY","Apply on OASIS when the summer call opens in February, accept the offer in March and pay the programme fee to secure a place."],d:"Two weeks at an overseas partner university in May, worth 1 CU (Pass/Fail) if you pass all the coursework, and it counts for Global Exposure. The 2026 programme fee was S$1,500 plus your own flights; the Lillyn Teh Global Endeavour Grant may help. You need Year 1 done with a GPA of 2.0 or more, and it isn't open in your graduating term."},
+ {c:"SSP-W",n:"Short-Term Study Programme abroad, winter (2 weeks)",cat:"brk",act:1,off:"W",ge:1,cu:1,how:["APPLY","APPLY","Apply on OASIS when the winter call opens in August and accept in September."],d:"The December run of the 2-week SSP: 1 CU Pass/Fail and counts for Global Exposure. About S$1,500 plus flights in 2026. Needs Year 1 done with a GPA of 2.0 or more."},
+ {c:"SSP-1W",n:"One-week overseas study trip (no credit)",cat:"brk",act:1,off:"SW",ge:1,cu:0,how:["APPLY","APPLY","Apply on OASIS in February (summer) or August (winter)."],d:"A one-week programme in May or December. No credit, but attending and finishing the group work clears Global Exposure. In 2026 it cost S$218 admin plus S$900 programme fee, plus flights."},
+ {c:"SUMX",n:"Summer Exchange at a partner university (2 to 4 weeks)",cat:"brk",act:1,off:"S",ge:1,cu:2,how:["APPLY","APPLY","Apply through SMU's Global Education office in February; the courses must be mapped and approved by SMU."],d:"Summer courses at an overseas partner for 2 to 4 weeks, transferring up to 2 CUs subject to SMU approval and course mapping. You pay SMU's special term fees, and the partner's other costs directly. Not open in your graduating term."},
+ {c:"IS463S",n:"Digital Technologies for Environmental Sustainability (summer class)",cat:"brk",off:"S",cu:1,how:["BID","BID","Bid in BOSS when special-term (Term 3) classes are released."],d:"A 5-week summer class at SMU. It ran in Term 3B 2026 (22 Jun to 26 Jul, Tue to Thu, 1 to 4:15pm). Taking a free elective in summer makes a regular term lighter."},
+ {c:"COR-CS2232",n:"Internet of Things: Innovations for Driving Business Growth (summer class)",cat:"brk",off:"S",cu:1,how:["BID","BID","Bid in BOSS when special-term (Term 3) classes are released."],d:"Ran in Term 3B 2026 (Tue to Thu, 1 to 4:15pm). Counts as a free elective."},
+ {c:"COR2222S",n:"AI for Social Transformation (summer class)",cat:"brk",off:"S",cu:1,how:["BID","BID","Bid in BOSS when special-term (Term 3) classes are released."],d:"Ran in Term 3B 2026 (Tue to Thu, 8:15 to 11:30am). Counts as a free elective."},
+ {c:"GII",n:"Global Innovation Immersion (overseas internship)",cat:"brk",act:1,off:"S",ge:1,cu:0,how:["APPLY","APPLY","Apply through SMU's Institute of Innovation & Entrepreneurship; host companies shortlist and interview you, and a place isn't guaranteed."],d:"A 12-week internship at an overseas start-up or company, timed with the summer break. No programme fee; you pay visa, travel and living costs, though grants and stipends may help. It can clear Global Exposure and may count as your internship if SCIS approves it."},
+ {c:"SMUXO",n:"SMU-X Overseas course (trip after exams)",cat:"brk",act:1,off:"T1T2",ge:1,cu:1,how:["BID","BID","Some need a separate application before bidding; others you bid for in BOSS."],d:"A regular-term course with a 6 to 8 week project in Singapore, then 5 to 14 days overseas after final exams (May or December) to present to the sponsor. SCIS has run IS455 Overseas Project Experience (Data Analytics, Asia). Trips cost about S$900 to S$1,500 in ASEAN and more further away, flights usually extra."},
+ {c:"OCSP2",n:"Another community service project (local or overseas)",cat:"brk",act:1,off:"SW",cu:0,how:["APPLY","APPLY","Join through SMU's Centre for Social Responsibility or a student club's project."],d:"SMU runs local projects and overseas projects in under-resourced communities across Asia. Your winter OCSP already clears the requirement, so this is optional."},
+ {c:"DIY",n:"Hackathons, CTFs or a certification",cat:"brk",act:1,off:"SW",cu:0,how:["SELF","SELF","Your own plan. Nothing to bid or apply for at SMU."],d:"Not an SMU programme, just a good use of a quiet break: capture-the-flag contests for the cybersecurity track, Kaggle or hackathons for the AI track, or an AWS certification ahead of CS301."}
+].map(x=>({cu:1,...x}));
+const BY=Object.fromEntries(C.map(x=>[x.c,x]));
+const CORE16=["CS101","CS102","CS103","CS104","CS105","CS106","CS201","CS202","CS203","CS204","CS205","CS206","CS301","CS302","IS112","IS211"];
+const KEY="cs-planner-v10";
+const BAL={"COR2264": "Y1T2", "CS201": "Y2T1", "CS103": "Y2T1", "CS442": "Y2T1", "COR3301": "Y2T1", "CS203": "Y2T2", "CS206": "Y2T2", "CS202": "Y2T2", "CS420": "Y2T2", "COR1001": "Y2S", "CS205": "Y3T1", "CS421": "Y3T1", "CS425": "Y3T1", "IS404": "Y3T1", "CS204": "Y3T2", "CS441": "Y3T2", "CS446": "Y3T2", "CS301": "Y3T2", "CS424": "Y3T2", "CS480": "Y4T1", "CS302": "Y4T1"};
+const WHY={"Y2T1": "Foundations: CS103 maths with CS201 algorithms. Data and ethics: CS442 data privacy with COR3301 ethics.", "Y2T2": "Building a product: CS203 software development with CS206 product management. Algorithms to AI: CS202 with CS420.", "Y2S": "Internship after a term of team software building (at least 10 weeks).", "Y3T1": "Machine learning: CS421 with CS425. CS205 operating systems. IS404 study mission keeps it light.", "Y3T2": "Networks and security: CS204 networks, CS441 defending them, CS446 attacking them. CS301 architecture (CS204 is its co-requisite). Applied AI: CS424.", "Y4T1": "Ship it: the CS480 capstone with CS302 DevOps, so you deploy your capstone with CI/CD and containers."};
+const verifiedPlan=()=>Object.fromEntries(C.filter(x=>!x.lock&&x.def).map(x=>[x.c,x.def]));
+const defaultPlan=()=>({...BAL});
+let plan;try{plan=JSON.parse(localStorage.getItem(KEY))||defaultPlan()}catch(e){plan=defaultPlan()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(plan))}catch(e){}};
+let filter="all",query="",openCode=null,prevSig=null,LAST=null,openTerm=null;
+const DONEKEY="cs-planner-done-v1";let DONESET=new Set();try{DONESET=new Set(JSON.parse(localStorage.getItem(DONEKEY))||[])}catch(e){}
+const saveDone=()=>{try{localStorage.setItem(DONEKEY,JSON.stringify([...DONESET]))}catch(e){}};
+function termRange(id){const T=TERMS[TI[id]];if(!T)return null;const y=2025+(+id[1]);const D=(yy,mm,dd)=>new Date(yy,mm-1,dd).getTime();if(T.type==="T1")return [D(y,8,10),D(y,12,5)];if(T.w)return [D(y,12,6),D(y+1,1,9)];if(T.type==="T2")return [D(y+1,1,10),D(y+1,4,30)];return [D(y+1,5,1),D(y+1,8,9)]}
+function termStatus(id){if(DONESET.has(id))return "done";const r=termRange(id);if(!r)return "";const n=Date.now();return n<r[0]?"upcoming":n>r[1]?"ended":"now"}
+
+const termOf=c=>{const x=BY[c];if(!x)return null;return x.lock||plan[c]||null};
+const idx=t=>t==="EX"?-1:(TI[t]??99);
+const placed=c=>!!termOf(c);
+const allPlaced=()=>C.filter(x=>placed(x.c));
+const offTxt=o=>!o?"Any term":o==="T1T2S"?"Term 1, Term 2 or summer":o==="T1T2"?"Term 1 and Term 2":o==="T1"?"Term 1 only":o==="T2"?"Term 2 only":o==="W"?"Winter break (December)":o==="SW"?"Summer or winter break":"Summer";
+const offShort=o=>!o?"":o==="T1T2S"?"T1, T2, summer":o==="T1T2"?"T1 and T2":o==="T1"?"T1 only":o==="T2"?"T2 only":"Summer";
+function offeredIn(x,t){const T=TERMS[TI[t]];if(!x.off)return true;if(T.w)return x.off.includes("W");return T.type==="S"?x.off.includes("S"):x.off.includes(T.type)}
+const preTxt=x=>(x.pre||[]).map(g=>g.join(" or ")).join(", and ")||"None";
+
+function availBadge(x){const o=x.off||"";const k=o==="T1"?"T1":o==="T2"?"T2":(o==="S"||o==="W"||o==="SW")?"S":"both";
+  const t=o==="T1"?"T1 only":o==="T2"?"T2 only":o==="S"?"Summer":o==="W"?"Winter":o==="SW"?"Summer or winter":o==="T1T2S"?"T1, T2, summer":"T1 and T2";
+  return `<span class="av av-${k}" title="Usually runs in ${offTxt(o).toLowerCase()}">${t}</span>`}
+function markTerms(code){const x=BY[code];document.querySelectorAll(".term[data-drop]").forEach(el=>{const ok=offeredIn(x,el.dataset.drop);el.classList.toggle("can-drop",ok);el.classList.toggle("cant-drop",!ok)})}
+function unmarkTerms(){document.querySelectorAll(".can-drop,.cant-drop").forEach(el=>el.classList.remove("can-drop","cant-drop"))}
+const MUST_ONE=["CS420","CS440","COR3301","COR3001","COR1201","OCSP"];
+function mustInfo(x){
+  if(CORE16.includes(x.c))return "Compulsory: major core";
+  if(MUST_ONE.includes(x.c))return x.c==="CS420"?"Compulsory: AI track core":x.c==="CS440"?"Compulsory: Cyber track core":x.c==="OCSP"?"Compulsory: Community Service":"Compulsory: university core";
+  if(x.c==="CS480")return "Compulsory (or swap for CS470 Guided Research)";
+  if(x.c==="COR1001")return "Compulsory internship (or CS490 work-study instead)";
+  return null}
+function mustTag(x){const m=mustInfo(x);return m?`<span class="must-tag" title="${m}">Required</span>`:(x.ai||x.cyb)?`<span class="opt-tag" title="One of several electives you can choose">Elective</span>`:""}
+const issOf=c=>LAST?LAST.issues.filter(i=>i.code===c&&i.s!=="info"):[];
+function errCls(c,where){if(where==="shelf")return "";const is=issOf(c);return is.some(i=>i.s==="bad")?"err":is.length?"wrn":""}
+function errMsg(c){const is=issOf(c);if(!is.length)return "";return is.map(i=>`<div class="errmsg ${i.s==="bad"?"":"w"}">${i.s==="bad"?"\u26A0 ":"\u25B2 "}${i.m.replace(/<[^>]+>/g,"").replace(c+" ","")}</div>`).join("")}
+function dcChip(c,where){if(where==="shelf"||!LAST)return "";const u=LAST.uses[c];return u&&u.length>1?`<span class="dc" title="Counts toward: ${u.join("; ")}">Counts \u00D7${u.length}</span>`:""}
+const Y2PASG=["CS201","CS206"];
+function modeOf(x){
+  if(x.lock==="EX")return["DONE","EXEMPT","Exempted. Already credited, nothing to do."];
+  if(DONESET.has(termOf(x.c)))return["DONE","COMPLETED","You marked this term as done."];
+  if(x.lock==="Y1T1")return["NOW","IN PROGRESS","Enrolled and in progress this term."];
+  if(x.how)return x.how;
+  if(["CS102","CS105","CS106"].includes(x.c))return["PASG","PASG","Pre-assigned for Term 2 and already enrolled (e$20 deducted). Don't bid."];
+  if(Y2PASG.includes(x.c))return["PASG","PASG","Pre-assigned in Year 2, one per term. Your block decides which term. Only bid if you aren't pre-assigned it."];
+  if(x.c==="COR2264")return["PLACED","ENROLLED","Bid won. Enrolled for Term 2."];
+  if(x.c==="OCSP")return["PLACED","ARRANGED","Signed up for the winter OCSP."];
+  if(x.c==="IS404")return["APPLY","APPLY","Apply when SCIS emails the call (your Outlook rule flags it). Seats are allocated, not bid."];
+  if(x.c==="CS490")return["APPLY","APPLY","Secure a work-study placement and apply through SCIS."];
+  if(x.c==="COR1001")return["APPLY","APPLY","Secure an internship, then register it with the career centre."];
+  if(x.c==="CS470")return["APPLY","APPLY","Find a supervisor and submit the guided research form."];
+  return["BID","BID","Bid for it in BOSS in the term you plan it."];
+}
+const howBadge=x=>{const m=modeOf(x);return `<span class="how how-${m[0]}" title="${m[2]}">${m[1]}</span>`};
+const pips='<span class="pips"><i></i><i></i><i></i><i></i><i></i></span>';
+const lvl=v=>Math.max(1,Math.min(5,Math.round(v)));
+function diffMeter(c,long){const v=DIFF[c];if(!v||v.d==null)return `<span class="meter diff na" title="No reviews mention difficulty yet">${pips}${long?"No data yet":"Difficulty ?"}</span>`;
+  const w=["","Easy","Light","Moderate","Hard","Very hard"][lvl(v.d)];return `<span class="meter diff l${lvl(v.d)}" title="Difficulty ${v.d}/5 from ${v.n} review${v.n>1?"s":""}">${pips}${w}</span>`}
+function projMeter(c,long){const v=WORK[c];if(!v||v.proj==null)return `<span class="meter proj na" title="No data on project load yet">${pips}${long?"No data yet":"Projects ?"}</span>`;
+  const w=["","Light","Some","One big project","Project-heavy","Mostly project"][lvl(v.proj)];return `<span class="meter proj l${lvl(v.proj)}" title="Project load ${v.proj}/5${v.projNote?": "+v.projNote:""}">${pips}${long?w:(lvl(v.proj)>=4?"Project-heavy":lvl(v.proj)===3?"1 big project":"Light projects")}</span>`}
+function examChip(c){const v=WORK[c]&&WORK[c].exam;
+  if(v==="yes")return `<span class="exam yes" title="A final exam is listed for this module">Exam</span>`;
+  if(v==="likely")return `<span class="exam likely" title="Reviews mention a final exam">Exam likely</span>`;
+  if(v==="no")return `<span class="exam no" title="No final exam listed">No exam</span>`;
+  return `<span class="exam na" title="Exam info not available">Exam ?</span>`}
+function examTxt(c){const v=WORK[c]&&WORK[c].exam;return v==="yes"?"Has a final exam (listed in the class timetable)":v==="likely"?"Probably has a final exam (mentioned in reviews)":v==="no"?"No final exam listed":"Not known yet"}
+
+function countsFor(x){const r=[];
+  if(CORE16.includes(x.c))r.push("Major core");if(x.proj)r.push("Major core 2 (project)");
+  if(x.c==="CS420")r.push("AI track compulsory");if(x.cybc)r.push("Cyber track compulsory");
+  if(x.ai)r.push("AI track elective, also a major elective");if(x.cyb)r.push("Cyber track elective, also a major elective");
+  if(x.me)r.push("Major elective");if(x.comm)r.push("Communities elective");if(x.sus)r.push("Grad requirement: Sustainability");
+  if(x.sas)r.push("Grad requirement: Singapore and Asia Studies");if(x.ge)r.push("Likely Global Exposure");if(x.intern)r.push("Internship");
+  if(x.c==="COR3301"||x.c==="COR3001")r.push("Civilisations");if(x.c==="COR1201")r.push("Capabilities (Calculus)");if(x.c==="OCSP")r.push("Community Service");
+  if(!r.length)r.push(x.cu?"Free elective":"Not for credit (doesn't add to your 36 CUs)");return r}
+
+function analyse(){
+  const issues=[];const list=allPlaced();
+  for(const x of list){if(x.lock)continue;const t=termOf(x.c),i=idx(t),T=TERMS[TI[t]];
+    for(const g of (x.pre||[])){if(!g.some(p=>placed(p)&&idx(termOf(p))<i))issues.push({s:"bad",m:`<span class="code">${x.c}</span> needs ${g.map(p=>`<span class="code">${p}</span>`).join(" or ")} in an earlier term.`})}
+    if(x.co&&(!placed(x.co)||idx(termOf(x.co))>i))issues.push({s:"bad",m:`<span class="code">${x.c}</span> must be taken in the same term as <span class="code">${x.co}</span>, or after it.`});
+    if(!offeredIn(x,t))issues.push({s:"warn",m:`<span class="code">${x.c}</span> usually runs in ${offTxt(x.off).toLowerCase()}, so it may not be offered in ${T.label}.`});
+    if(x.alt&&/Not offered/.test(x.alt))issues.push({s:"warn",m:`<span class="code">${x.c}</span>: ${x.alt}.`});
+    if(x.minCU){const before=list.filter(y=>idx(termOf(y.c))<i).reduce((a,y)=>a+y.cu,0);if(before<x.minCU)issues.push({s:"bad",m:`<span class="code">${x.c}</span> needs at least ${x.minCU} CUs completed first. You'd have ${before}.`})}
+  }
+  const loads={};for(const x of list){const t=termOf(x.c);if(t!=="EX")loads[t]=(loads[t]||0)+x.cu}
+  for(const t of TERMS){const l=loads[t.id]||0;
+    if(t.type!=="S"&&l>5)issues.push({s:"bad",m:`${t.label} has ${l} CUs. The usual maximum is 5 CUs; a 6th needs a 3.30 GPA and an application.`});
+    if(t.type==="S"&&l>2)issues.push({s:"warn",m:`${t.label} has ${l} CUs. Summer terms allow at most 2 CUs each.`});
+    const xs=C.filter(x=>termOf(x.c)===t.id&&!x.lock);const heavy=xs.filter(x=>DIFF[x.c]&&DIFF[x.c].d>=4);const ph=xs.filter(x=>WORK[x.c]&&WORK[x.c].proj>=4);
+    if(heavy.length>=3)issues.push({s:"info",m:`${t.label} has ${heavy.length} modules rated hard (${heavy.map(x=>x.c).join(", ")}). Consider spreading them out.`});
+    if(ph.length>=3)issues.push({s:"info",m:`${t.label} has ${ph.length} project-heavy modules (${ph.map(x=>x.c).join(", ")}).`})}
+  const lastIdx=Math.max(...list.map(x=>idx(termOf(x.c))));
+  for(const x of list)if(x.nofinal&&idx(termOf(x.c))===lastIdx)issues.push({s:"bad",m:`<span class="code">${x.c}</span> is in your final term. It can't be graded in time, so graduation would slip a term.`});
+  if(loads.Y4T2)issues.push({s:"info",m:`You have ${loads.Y4T2} CU in Year 4, Term 2. Your goal is to finish after Year 4, Term 1.`});
+  const used=new Set();const R=[];const has=placed;
+  const core=CORE16.filter(has);core.forEach(c=>used.add(c));
+  R.push({g:"maj",k:"Major core",need:16,got:core.length,used:core,miss:CORE16.filter(c=>!has(c))});
+  const proj=C.filter(x=>x.proj&&has(x.c)).map(x=>x.c).slice(0,1);proj.forEach(c=>used.add(c));
+  R.push({g:"maj",k:"Project or guided research",need:1,got:proj.length,used:proj,miss:proj.length?[]:["CS480"]});
+  R.push({g:"maj",k:"Track compulsory (AI Fundamentals, Foundations of Cyber)",need:2,got:(has("CS420")?1:0)+(has("CS440")?1:0),used:["CS420","CS440"].filter(has),miss:["CS420","CS440"].filter(c=>!has(c))});
+  const aiE=C.filter(x=>x.ai&&has(x.c)).map(x=>x.c);
+  R.push({g:"maj",k:"AI track electives",need:3,raw:aiE.length,got:Math.min(3,aiE.length),used:aiE.slice(0,3),extra:aiE.slice(3)});
+  const cyE=C.filter(x=>x.cyb&&has(x.c)).map(x=>x.c);
+  R.push({g:"maj",k:"Cybersecurity track electives",need:3,raw:cyE.length,got:Math.min(3,cyE.length),used:cyE.slice(0,3),extra:cyE.slice(3)});
+  const poolAll=[...new Set([...(has("CS440")?["CS440"]:[]),...cyE,...aiE,...C.filter(x=>x.me&&has(x.c)).map(x=>x.c)])];const pool=poolAll.slice(0,7);pool.forEach(c=>used.add(c));
+  R.push({g:"maj",k:"Major electives",need:7,raw:poolAll.length,extra:poolAll.slice(7),got:pool.length,used:pool,note:"Track electives count here as well as in their track."});
+  const calc=has("COR1201")?["COR1201"]:[];calc.forEach(c=>used.add(c));
+  R.push({g:"uni",k:"Capabilities: Calculus",need:1,got:calc.length,used:calc});
+  const intern=C.filter(x=>x.intern&&has(x.c)).map(x=>x.c).slice(0,1);intern.forEach(c=>{if(c!=="CS490")used.add(c)});
+  R.push({g:"uni",k:"Capabilities: Internship",need:1,got:intern.length,used:intern,note:intern[0]==="CS490"?"CS490 counts as the internship and adds 2 CUs.":""});
+  const cs=has("OCSP")?["OCSP"]:[];cs.forEach(c=>used.add(c));
+  R.push({g:"uni",k:"Communities: Community Service",need:1,got:cs.length,used:cs});
+  const comm=C.filter(x=>x.comm&&has(x.c)).map(x=>x.c).slice(0,1);comm.forEach(c=>used.add(c));
+  R.push({g:"uni",k:"Communities elective",need:1,got:comm.length,used:comm,soft:comm[0]==="COR2264",note:comm[0]==="COR2264"?"The What-If report filed COR2264 under Free Electives for now. Recheck after Round 2A.":""});
+  const civ=["COR3001","COR3301"].filter(has);civ.forEach(c=>used.add(c));
+  R.push({g:"uni",k:"Civilisations: Big Questions and Ethics",need:2,got:civ.length,used:civ,miss:["COR3001","COR3301"].filter(c=>!has(c))});
+  const total=list.reduce((a,x)=>a+x.cu,0);
+  let fe=0;const feUsed=[],feExtra=[];for(const x of list.filter(x=>!used.has(x.c)&&x.cu>0)){if(fe>=6){feExtra.push(x.c)}else feUsed.push(x.c);fe+=x.cu}
+  R.push({g:"uni",k:"Free electives",need:6,raw:fe,extra:feExtra,got:Math.min(6,fe),used:feUsed,note:"Anything not used elsewhere lands here."});
+  const sus=C.filter(x=>x.sus&&has(x.c)).map(x=>x.c),sas=C.filter(x=>x.sas&&has(x.c)).map(x=>x.c),ge=C.filter(x=>x.ge&&has(x.c)).map(x=>x.c);
+  R.push({g:"grad",k:"Sustainability",need:1,got:sus.length?1:0,used:sus,soft:sus.length===1&&sus[0]==="COR2264",note:sus.length===1&&sus[0]==="COR2264"?"BOSS tags COR2264 for Sustainability, but the What-If report hasn't picked it up yet.":""});
+  R.push({g:"grad",k:"Singapore and Asia Studies",need:1,got:sas.length?1:0,used:sas});
+  R.push({g:"grad",k:"Digital Technology and Data Analytics",need:1,got:1,used:["CS102","CS105"]});
+  R.push({g:"grad",k:"Global Exposure",need:1,got:ge.length?1:0,used:ge,soft:true,note:"SMU's Global Exposure FAQ lists overseas community service and study missions as counting. Check it shows on your degree progress report after OCSP."});
+  const resid=list.filter(x=>x.lock!=="EX").reduce((a,x)=>a+x.cu,0);
+  R.push({g:"grad",k:"CUs taken at SMU (residency)",need:20,got:Math.min(20,resid),raw:resid});
+  R.push({g:"grad",k:"Total CUs",need:36,got:Math.min(36,total),raw:total});
+  issues.forEach(i=>{const m=i.m.match(/<span class="code">([^<]+)<\/span>/);i.code=m?m[1]:null});
+  const uses={};R.forEach(r=>{if(/Total|residency|Digital/i.test(r.k))return;(r.used||[]).forEach(c=>{(uses[c]=uses[c]||[]).push(r.k)})});
+  ["CS102","CS105"].forEach(c=>{if(uses[c])uses[c].push("Digital Technology and Data Analytics")});
+  return {uses,issues,R,total,loads,lastIdx,unmet:R.filter(r=>r.got<r.need&&!r.soft).length};
+}
+
+function denseHTML(x){const dv=DIFF[x.c],wv=WORK[x.c];const m=modeOf(x);
+  const dcol=dv&&dv.d!=null?(lvl(dv.d)<=2?"var(--ok)":lvl(dv.d)===3?"var(--warn)":"var(--bad)"):"var(--line)";
+  const ex=wv&&(wv.exam==="yes"||wv.exam==="likely");
+  return `<div class="mod dense c-${x.cat} ${wv&&wv.proj>=4?"isproj":""} ${mustInfo(x)?"must":""} ${errCls(x.c,"board")} ${x.lock?"locked":""}" ${x.lock?"":'draggable="true"'} data-c="${x.c}" tabindex="0" role="button" aria-label="${x.c} ${x.n}, ${x.cu} CU. Open details">
+   <div class="r1">${mustInfo(x)?'<span class="ind"><i class="st">★</i></span>':""}${ico(x.cat)}<span class="code">${x.c}</span><span class="nm1">${x.n}</span>${vaultChip(x.c)}<span class="ind">${!["BID","DONE","NOW"].includes(m[0])?`<span class="how how-${m[0]}" style="font-size:9.5px;padding:0 4px">${m[1]}</span>`:""}${wv&&wv.proj>=4?'<i class="pj" title="Project-heavy">P</i>':""}${ex?'<i class="ex" title="Final exam">E</i>':""}${x.act?"":`<i style="background:${dcol}" title="${dv&&dv.d!=null?"Difficulty "+dv.d+"/5":"Difficulty unknown"}"></i>`}</span>${x.cu>1?`<span class="cub">${x.cu} CU</span>`:""}</div>${errMsg(x.c)}</div>`}
+function modHTML(x,where){if(where==="board")return denseHTML(x);const T=termOf(x.c);const shelf=where==="shelf";const compact=!shelf;
+  const facts=`<div class="facts">${diffMeter(x.c)}${projMeter(x.c)}${examChip(x.c)}</div>`;
+  let foot="";
+  if(shelf){const bits=[];if(T&&!x.lock)bits.push(`<span class="chip planned">${TERMS[TI[T]].short}</span>`);
+    if(x.alt&&/Not offered/.test(x.alt))bits.push(`<span class="chip" style="color:var(--warn)">Dormant</span>`);foot=`<div class="foot">${bits.join("")}</div>`}
+  return `<div class="mod c-${x.cat} ${mustInfo(x)?"must":""} ${errCls(x.c,where)} ${x.lock?"locked":""} ${shelf&&T?"isplanned":""} ${compact?"compact":""}" ${x.lock?"":'draggable="true"'} data-c="${x.c}" tabindex="0" role="button" aria-label="${x.c} ${x.n}, ${x.cu} CU. Open details">
+    <div class="r1">${howBadge(x)}${ico(x.cat)}<span class="code">${x.c}</span>${x.lock?"":availBadge(x)}${vaultChip(x.c)}<span class="cub">${x.cu} CU</span></div>
+    <div class="name">${x.n}</div>${where!=="shelf"?errMsg(x.c):""}${(mustInfo(x)||x.ai||x.cyb)&&!(x.lock==="EX"||x.lock==="Y1T1")?`<div class="facts">${mustTag(x)}${dcChip(x.c,where)}</div>`:(dcChip(x.c,where)?`<div class="facts">${dcChip(x.c,where)}</div>`:"")}${((x.lock==="EX"||x.lock==="Y1T1")&&!shelf)||x.act?"":facts}${foot}</div>`}
+
+function render(){
+  const a=analyse();LAST=a;
+  const sum=f=>C.filter(f).reduce((s,x)=>s+x.cu,0);
+  const stOf=x=>{const t=termOf(x.c);if(!t)return "";if(t==="EX")return "ex";const s=termStatus(t);return s==="done"?"done":s==="now"?"now":x.lock?"locked":"pl"};
+  const ex=sum(x=>stOf(x)==="ex"),dn=sum(x=>stOf(x)==="done"),now=sum(x=>stOf(x)==="now"),locked=sum(x=>stOf(x)==="locked"),pl=sum(x=>stOf(x)==="pl");
+  const rem=Math.max(0,36-ex-dn-now-locked-pl);
+  const parts=[["Exempted",ex,"var(--core)"],["Completed",dn,"var(--ok)"],["In progress now",now,"var(--accent)"],["Locked in",locked,"var(--ai)"],["Planned by you",pl,"var(--uni)"],["Still to plan",rem,"var(--sunk)"]];
+  document.getElementById("cuBig").innerHTML=`${a.total}<small> of 36 CUs</small>`;
+  const seg=document.getElementById("seg");seg.innerHTML=parts.filter(p=>p[1]>0).map(p=>`<i style="width:${p[1]/Math.max(36,a.total)*100}%;background:${p[2]}" title="${p[0]}: ${p[1]} CU"></i>`).join("");
+  seg.setAttribute("aria-label",parts.map(p=>`${p[0]} ${p[1]} CU`).join(", "));
+  document.getElementById("segLegend").innerHTML=parts.map(p=>`<span><i class="sw" style="background:${p[2]};${p[2]==="var(--sunk)"?"box-shadow:inset 0 0 0 1px var(--line)":""}"></i>${p[0]} <b>${p[1]}</b></span>`).join("");
+  const fin=a.lastIdx>=0?TERMS[a.lastIdx]:null;const bad=a.issues.filter(i=>i.s==="bad").length,warn=a.issues.filter(i=>i.s==="warn").length;
+  const cnt=m=>C.filter(x=>placed(x.c)&&modeOf(x)[0]===m).length;
+  const exams=C.filter(x=>!x.lock&&plan[x.c]&&WORK[x.c]&&(WORK[x.c].exam==="yes"||WORK[x.c].exam==="likely")).length;
+  document.getElementById("tiles").innerHTML=[
+    ["Graduate after",fin?fin.label:"Not set","sm"],["Requirements unmet",a.unmet,a.unmet?"badc":"good"],
+    ["To bid in BOSS",cnt("BID"),""],["Pre-assigned",cnt("PASG"),""],["To apply for",cnt("APPLY"),""],
+    ["Planned exams",exams,""],["Errors",bad,bad?"badc":"good"],["Warnings",warn,warn?"warnc":"good"]]
+    .map(([k,v,c])=>`<div class="tile"><span class="k">${k}</span><span class="v ${c}">${v}</span></div>`).join("");
+  // board: years as rows
+  const exM=C.filter(x=>x.lock==="EX");
+  const termHTML=id=>{const t=TERMS[TI[id]];const xs=C.filter(x=>termOf(x.c)===t.id);const l=xs.reduce((s,x)=>s+x.cu,0);const cap=t.type==="S"?2:5;
+    const plannable=PLANNABLE.includes(t.id);const isFinal=TI[t.id]===a.lastIdx;
+    const ds=xs.map(x=>DIFF[x.c]&&DIFF[x.c].d).filter(Boolean);const avg=ds.length?(ds.reduce((p,q)=>p+q,0)/ds.length).toFixed(1):null;
+    const nEx=xs.filter(x=>WORK[x.c]&&(WORK[x.c].exam==="yes"||WORK[x.c].exam==="likely")).length;
+    const nPj=xs.filter(x=>WORK[x.c]&&WORK[x.c].proj>=4).length;
+    const bal=WHY[t.id]&&xs.length&&JSON.stringify(Object.keys(BAL).filter(k=>BAL[k]===t.id).sort())===JSON.stringify(xs.filter(x=>!x.lock).map(x=>x.c).sort());
+    const info=[];if(avg)info.push(`Difficulty ${avg}`);if(xs.length)info.push(`${nEx} exam${nEx===1?"":"s"}`);if(nPj)info.push(`${nPj} project-heavy`);
+    const ts=termStatus(t.id);
+    return `<div class="term ${t.type==="S"?"summer":""} ${isFinal?"final":""} ${plannable?"":"blocked"} ${ts==="done"?"isdone":ts==="now"?"isnow":""} ${t.type==="S"&&!xs.length&&ts!=="now"?"slim":""}" ${plannable?`data-drop="${t.id}"`:""}>
+      <div class="th"><div class="th1"><b>${t.short}</b>${ts==="now"?'<span class="nowtag" data-tip="This term is happening now">Now</span>':ts==="ended"&&xs.length?'<span class="endtag" data-tip="This term has ended. Tick Done to count its courses as completed.">Ended</span>':""}<span class="when">${t.when}${t.type==="S"?", optional":""}</span><span class="cu">${l}/${cap} CU</span>${xs.length?`<label class="tdone" data-tip="Tick when you've finished this term. Its courses then show as completed."><input type="checkbox" data-done="${t.id}" ${ts==="done"?"checked":""}>Done</label>`:""}<button type="button" class="xbtn" data-exp="${t.id}" data-tip="Open this term in full: every course with its workload, exams and checks" aria-label="Open ${t.label} in full">⤢</button></div>
+      <div class="load ${l>cap?"over":""}"><i style="width:${Math.min(100,l/cap*100)}%"></i></div>
+      ${isFinal||info.length||bal?`<div class="th2">${isFinal?'<span class="finaltag">Final term</span>':""}<span>${info.join(" · ")}</span>${bal?`<span class="why" data-tip="${WHY[t.id]}">Why this mix?</span>`:""}</div>`:""}</div>
+      ${xs.map(x=>modHTML(x,"board")).join("")||`<div class="empty">${plannable?"Drop modules here":"Nothing here"}</div>`}</div>`};
+  const YR=[["Year 1","Y1T1","Y1T2",["Y1W","Y1S"]],["Year 2","Y2T1","Y2T2",["Y2W","Y2S"]],["Year 3","Y3T1","Y3T2",["Y3W","Y3S"]],["Year 4","Y4T1","Y4T2",[]]];
+  let bhtml=`<div class="exrow"><b style="color:var(--fg)">Exempted, ${ex} CU</b>${exM.map(x=>`<span class="mod xchip c-${x.cat} locked" data-c="${x.c}" tabindex="0" role="button" aria-label="${x.c} ${x.n}, exempted">${x.c}</span>`).join("")}</div>`;
+  bhtml+=`<div class="bh bh0"></div><div class="bh">Term 1, Aug to Dec</div><div class="bh">Term 2, Jan to Apr</div><div class="bh">Breaks, Dec and May to Jul</div>`;
+  for(const [yl,t1,t2,ss] of YR){bhtml+=`<div class="yl">${yl}</div>${termHTML(t1)}${termHTML(t2)}<div class="sst">${ss.map(termHTML).join("")}</div>`}
+  document.getElementById("board").innerHTML=bhtml;
+  let html=`<div class="term summer"><div class="th"><div class="th1"><b>Exempted</b><span class="cu">${ex} CU</span></div><div class="th2">Credited at admission</div></div>${exM.map(x=>modHTML(x,"board")).join("")}</div>`;
+  for(const t of TERMS){const xs=C.filter(x=>termOf(x.c)===t.id);const l=xs.reduce((s,x)=>s+x.cu,0);const cap=t.type==="S"?2:5;
+    const plannable=PLANNABLE.includes(t.id);if(t.type==="S"&&!xs.length&&!plannable)continue;
+    const isFinal=TI[t.id]===a.lastIdx;
+    const ds=xs.map(x=>DIFF[x.c]&&DIFF[x.c].d).filter(Boolean);const avg=ds.length?(ds.reduce((p,q)=>p+q,0)/ds.length).toFixed(1):null;
+    const nEx=xs.filter(x=>WORK[x.c]&&(WORK[x.c].exam==="yes"||WORK[x.c].exam==="likely")).length;
+    const nPj=xs.filter(x=>WORK[x.c]&&WORK[x.c].proj>=4).length;
+    const info=[t.when+(t.type==="S"?" (optional)":"")];
+    const chips=[];if(avg)chips.push(`<span class="chip" title="Average estimated difficulty">Difficulty ${avg}</span>`);if(xs.length)chips.push(`<span class="chip">${nEx} exam${nEx===1?"":"s"}</span>`);if(nPj)chips.push(`<span class="chip">${nPj} project-heavy</span>`);
+    html+=`<div class="term ${t.type==="S"?"summer":""} ${isFinal?"final":""} ${plannable?"":"blocked"}" ${plannable?`data-drop="${t.id}"`:""}>
+      <div class="th"><div class="th1"><b>${t.label}</b><span class="cu">${l} / ${cap} CU</span></div>
+      <div class="load ${l>cap?"over":""}"><i style="width:${Math.min(100,l/cap*100)}%"></i></div>
+      <div class="th2">${isFinal?'<span class="finaltag">Final term</span>':""}<span>${info.join("")}</span></div>
+      ${chips.length?`<div class="th2">${chips.join("")}</div>`:""}${WHY[t.id]&&xs.length&&JSON.stringify(Object.keys(BAL).filter(k=>BAL[k]===t.id).sort())===JSON.stringify(xs.filter(x=>!x.lock).map(x=>x.c).sort())?`<div class="th2" style="font-size:12px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 8px">${WHY[t.id]}</div>`:""}</div>
+      ${xs.map(x=>modHTML(x,"board")).join("")||`<div class="empty">${plannable?"Drop modules here":"Nothing here"}</div>`}</div>`}
+
+  const order={bad:0,warn:1,info:2};
+  document.getElementById("issues").innerHTML=a.issues.length?a.issues.sort((p,q)=>order[p.s]-order[q.s]).map(i=>`<div class="issue ${i.s}"><span class="sev">${i.s==="bad"?"Error":i.s==="warn"?"Check":"Note"}</span><span>${i.m}</span></div>`).join(""):`<div class="issue okk"><span class="sev">OK</span><span>No prerequisite, timing or workload problems.</span></div>`;
+  // requirements grouped
+  const GN={maj:"Major: IT Solution Development (AI and Cyber)",uni:"University core and free electives",grad:"Graduation requirements and totals"};
+  const met=a.R.filter(r=>r.got>=r.need).length;
+  document.getElementById("reqSum").textContent=`${met} of ${a.R.length} met`;
+  {const nR=document.getElementById("nR"),nC=document.getElementById("nC");nR.textContent=`${met}/${a.R.length}`;nR.className="n"+(met<a.R.length?" bad":"");nC.textContent=bad+warn;nC.className="n"+(bad?" bad":"")}
+  document.getElementById("reqs").innerHTML=Object.keys(GN).map(g=>`<div class="reqcol"><h3>${GN[g]}</h3>${a.R.filter(r=>r.g===g).map(r=>{const ok=r.got>=r.need;const cls=ok?"ok":r.soft?"mid":"no";
+    const det=[(r.used||[]).length?r.used.join(", "):"",r.miss&&r.miss.length?`<span class="badc">Still need ${r.miss.join(", ")}</span>`:"",r.extra&&r.extra.length?`Extra: ${r.extra.join(", ")}`:"",r.note||""].filter(Boolean).join("<br>");
+    return `<div class="req"><span class="ic ${cls}" aria-label="${ok?"Met":r.soft?"Confirm":"Missing"}">${ok?"✓":r.soft?"!":"✕"}</span><span class="nm">${r.k}</span><span class="ct">${r.raw??r.got} / ${r.need}${(r.raw??r.got)>r.need?` <span style="color:var(--proj)">(+${(r.raw??r.got)-r.need})</span>`:""}</span>${det?`<div class="det">${det}</div>`:""}</div>`}).join("")}</div>`).join("");
+  const sig=[a.total,met,bad,warn,fin?fin.short:""].join("|");
+  let delta="";if(prevSig&&prevSig!==sig){const p=prevSig.split("|");const d=a.total-(+p[0]);const dm=met-(+p[1]);
+    const bits=[];if(d)bits.push(`${d>0?"+":""}${d} CU`);if(dm)bits.push(`${dm>0?"+":""}${dm} requirement${Math.abs(dm)===1?"":"s"} met`);if(bad-(+p[2]))bits.push(`${bad-(+p[2])>0?"+":""}${bad-(+p[2])} error${Math.abs(bad-(+p[2]))===1?"":"s"}`);if(warn-(+p[3]))bits.push(`${warn-(+p[3])>0?"+":""}${warn-(+p[3])} warning${Math.abs(warn-(+p[3]))===1?"":"s"}`);if(p[4]!==(fin?fin.short:""))bits.push(`finish now ${fin?fin.short:"not set"}`);
+    delta=bits.length?"Last change: "+bits.join(", "):"Last change: no effect on totals"}
+  const mini=document.getElementById("mini");
+  mini.innerHTML=`<div class="mini-top"><span style="font-weight:600">Course units</span><b class="${a.total>=36?"good":"warnc"}">${a.total}<small> / 36</small></b></div>
+    <div class="load ${a.total>36?"":""}"><i style="width:${Math.min(100,a.total/36*100)}%;background:${a.total>=36?"var(--ok)":"var(--warn)"}"></i></div>${a.total>36?`<div style="font-size:12px;color:var(--proj);font-weight:600">+${a.total-36} CU over the 36 needed. Extra courses still count toward your GPA and appear as unused courses.</div>`:""}
+    <div class="mini-grid"><div>Reqs met<span class="${met===a.R.length?"good":"badc"}">${met}/${a.R.length}</span></div><div>Errors<span class="${bad?"badc":"good"}">${bad}</span></div><div>Warnings<span class="${warn?"warnc":"good"}">${warn}</span></div><div>Finish<span>${fin?fin.short:"-"}</span></div></div>
+    <div class="tracks">${trackBars(a)}</div>
+    <div class="delta">${delta||"Swap modules and this updates instantly."}</div>`;
+  if(prevSig&&prevSig!==sig){mini.classList.remove("flash");void mini.offsetWidth;mini.classList.add("flash")}
+  prevSig=sig;
+  renderShelf();
+  if(openCode)openDrawer(openCode);else if(openTerm)openTermDrawer(openTerm);
+}
+
+function renderShelf(){
+  const q=query.trim().toLowerCase();
+  const rows=C.filter(x=>!x.lock&&(filter==="planned"||!plan[x.c])).filter(x=>filter==="all"||(filter==="unplanned"?!plan[x.c]:filter==="planned"?plan[x.c]:filter==="noexam"?(WORK[x.c]&&WORK[x.c].exam==="no"):filter==="proj"?(WORK[x.c]&&WORK[x.c].proj>=4):x.cat===filter))
+    .filter(x=>!q||x.c.toLowerCase().includes(q)||x.n.toLowerCase().includes(q)||(DESC[x.c]||"").toLowerCase().includes(q));
+  const groups=["core","ai","cyber","uni","other","brk"];
+  document.getElementById("shelf").innerHTML=groups.map(g=>{const r=rows.filter(x=>x.cat===g);return r.length?`<div class="group-h c-${g}">${ico(g)}${CATN[g]}<span class="gn">${r.length}</span></div>${r.map(x=>modHTML(x,"shelf")).join("")}`:""}).join("")||`<div class="empty">${filter==="all"&&!query?"Every module is in your plan. Drag one back here to remove it.":"No modules match."}</div>`;
+}
+
+function openDrawer(code){const x=BY[code];if(!x)return;openCode=code;openTerm=null;
+  const d=document.getElementById("drawer");const m=modeOf(x);const dv=DIFF[code],wv=WORK[code];
+  const opts=['<option value="">Not planned</option>',...PLANNABLE.map(id=>{const T=TERMS[TI[id]];return `<option value="${id}" ${plan[code]===id?"selected":""}>${T.label}, ${T.when}${offeredIn(x,id)?"":" (usually not offered)"}</option>`})].join("");
+  d.innerHTML=`<div class="dh"><div style="display:grid;gap:6px"><div class="eyebrow">${howBadge(x)}${ico(x.cat)}<span class="code">${x.c}</span><span>${CATN[x.cat]}</span></div><h2 id="dTitle">${x.n}</h2></div><button type="button" id="dClose" aria-label="Close details">Close</button></div>
+   <p class="desc">${x.d||DESC[x.c]||"Description not available yet."}</p>
+   <div class="dsec"><h3>Workload</h3>
+     <div class="wl">
+       <div>Difficulty<b>${dv&&dv.d!=null?dv.d+" / 5":"No data"}</b>${diffMeter(code,true)}</div>
+       <div>Projects<b>${wv&&wv.proj!=null?wv.proj+" / 5":"No data"}</b>${projMeter(code,true)}</div>
+       <div>Final exam<b>${wv&&wv.exam==="yes"?"Yes":wv&&wv.exam==="likely"?"Likely":wv&&wv.exam==="no"?"No":"Unknown"}</b>${examChip(code)}</div>
+     </div>
+     <p class="muted" style="font-size:13px">${dv&&dv.d!=null?`From ${dv.n} student review${dv.n>1?"s":""}: ${dv.why}.`:"No student reviews describe the difficulty yet."}${wv&&wv.projNote?` Projects: ${wv.projNote}.`:""} ${examTxt(code)}.</p>
+   </div>
+   ${VAULT[code]?`<div class="dsec"><h3>Your notes</h3><div class="nlinks"><a class="pri" href="${obsUrl(code)}" target="_blank" rel="noopener">Open in Obsidian</a>${ghUrl(code)?`<a href="${ghUrl(code)}" target="_blank" rel="noopener">GitHub repo</a>`:""}<button type="button" id="dCopyObs">Copy Obsidian link</button></div><p class="muted" style="font-size:12.5px;overflow-wrap:anywhere">Vault: ${VAULT[code].v}<br>${VROOT}${VAULT[code].v}</p></div>`:`<div class="dsec"><h3>Your notes</h3><p class="muted" style="font-size:13px">No Obsidian vault for ${code} yet.</p></div>`}
+   ${EXTRA[code]?`<div class="dsec"><h3>From SMU sources</h3><p style="font-size:13.5px">${EXTRA[code].t}</p>${EXTRA[code].s.length?`<p style="font-size:12.5px;display:grid;gap:2px">${EXTRA[code].s.map(u=>`<a href="${u}" target="_blank" rel="noopener" style="color:var(--accent);overflow-wrap:anywhere">${u.replace(/^https?:\/\//,"")}</a>`).join("")}</p>`:""}</div>`:""}
+   <div class="dsec"><h3>Requirements</h3>
+     <dl class="kv"><dt>Course units</dt><dd><b>${x.cu} CU</b>${x.cu===2?", counts double toward your 36":""}</dd><dt>Counting now</dt><dd>${LAST&&LAST.uses[code]?`${LAST.uses[code].length>1?`<b>Double counts: ${LAST.uses[code].length} requirements</b><br>`:""}${LAST.uses[code].join("<br>")}`:"Not counted yet (not planned, or surplus)"}</dd><dt>Compulsory?</dt><dd>${mustInfo(x)||((x.ai||x.cyb)?"No. It is one of several track electives; you need 3 per track.":"No")}</dd><dt>Counts toward</dt><dd>${countsFor(x).join("<br>")}</dd></dl>
+   </div>
+   <div class="dsec"><h3>Enrolment</h3>
+     <dl class="kv"><dt>How you get it</dt><dd>${m[2]}</dd>
+     ${x.lock?`<dt>Status</dt><dd>${x.lock==="EX"?"Exempted, already credited":x.lock==="Y1T1"?"In progress this term":"Locked in"}</dd>`:`<dt>Usually runs</dt><dd>${offTxt(x.off)}</dd><dt>Needs first</dt><dd>${preTxt(x)}${x.co?`<br>Take with ${x.co}`:""}${x.minCU?`<br>${x.minCU} or more CUs completed`:""}</dd>`}
+     ${liveRows(code)}${x.bid?`<dt>${LIVE&&LIVE.c&&LIVE.c[code]&&LIVE.c[code].bid?"Older estimate":"Bidding"}</dt><dd>${x.bid}</dd>`:""}${x.alt?`<dt>Note</dt><dd>${x.alt}</dd>`:""}</dl>
+     ${x.lock?"":`<label for="dTerm" style="font-weight:600;font-size:13.5px">Plan it for</label><select id="dTerm">${opts}</select>`}
+   </div>`;
+  d.hidden=false;document.getElementById("scrim").hidden=false;
+  document.getElementById("dClose").onclick=closeDrawer;
+  const cb=document.getElementById("dCopyObs");if(cb)cb.onclick=()=>{navigator.clipboard.writeText(obsUrl(code)).then(()=>{cb.textContent="Copied"},()=>{cb.textContent="Copy failed"})};
+  const s=document.getElementById("dTerm");if(s)s.onchange=()=>{if(s.value)plan[code]=s.value;else delete plan[code];save();render()};
+}
+function trackBars(a){const g=k=>a.R.find(r=>r.k===k);const sum=ks=>ks.map(g).filter(Boolean).reduce((s,r)=>[s[0]+(r.raw??r.got),s[1]+r.need],[0,0]);
+  const rows=[["Major core",sum(["Major core","Project or guided research"]),"var(--core)"],
+   ["AI track",sum(["AI track electives"]).map((v,i)=>v+(i===0?(placed("CS420")?1:0):1)),"var(--ai)"],
+   ["Cyber track",sum(["Cybersecurity track electives"]).map((v,i)=>v+(i===0?(placed("CS440")?1:0):1)),"var(--cyber)"],
+   ["Major electives",sum(["Major electives"]),"var(--other)"],
+   ["University core",sum(["Capabilities: Calculus","Capabilities: Internship","Communities: Community Service","Communities elective","Civilisations: Big Questions and Ethics"]),"var(--uni)"],
+   ["Free electives",sum(["Free electives"]),"var(--faint)"],
+   ["Grad requirements",sum(["Sustainability","Singapore and Asia Studies","Digital Technology and Data Analytics","Global Exposure"]),"var(--accent)"]];
+  return rows.map(([n,[got,need],col])=>`<div class="trk"><span class="tbn">${TBI[n]?ico(TBI[n]):""}${n}</span><b class="${got>=need?"good":""}">${got}/${need}${got>need?` <span style="color:var(--proj)">+${got-need} over</span>`:got>=need?" \u2713":""}</b><div class="bar"><i style="width:${need?Math.min(100,got/need*100):0}%;background:${col}"></i></div></div>`).join("")}
+function closeDrawer(){openCode=null;openTerm=null;document.getElementById("drawer").hidden=true;document.getElementById("scrim").hidden=true}
+document.getElementById("scrim").onclick=closeDrawer;
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+document.addEventListener("click",e=>{const m=e.target.closest(".mod");if(m&&!dragJustEnded&&!e.target.closest("a"))openDrawer(m.dataset.c)});
+document.addEventListener("keydown",e=>{const m=e.target.closest&&e.target.closest(".mod");if(m&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDrawer(m.dataset.c)}});
+
+const tip=document.getElementById("tip");
+document.addEventListener("mouseover",e=>{const dt=e.target.closest&&e.target.closest("[data-tip]");if(dt&&!dragging){tip.textContent=dt.dataset.tip;tip.hidden=false;return}const m=e.target.closest(".mod");if(!m||dragging){tip.hidden=true;return}const x=BY[m.dataset.c];
+  tip.innerHTML=`<b>${x.c} (${x.cu} CU)</b><br>${x.d||DESC[x.c]||x.n}`;tip.hidden=false});
+document.addEventListener("mousemove",e=>{if(tip.hidden)return;const w=tip.offsetWidth,h=tip.offsetHeight;
+  let l=e.clientX+14,t=e.clientY+14;if(l+w>innerWidth-8)l=e.clientX-w-14;if(t+h>innerHeight-8)t=e.clientY-h-14;tip.style.left=Math.max(8,l)+"px";tip.style.top=Math.max(8,t)+"px"});
+document.addEventListener("mouseout",e=>{if(e.target.closest&&e.target.closest(".mod,[data-tip]")&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest(".mod,[data-tip]")))tip.hidden=true});
+
+let dragging=null,dragJustEnded=false;
+document.addEventListener("dragstart",e=>{const m=e.target.closest(".mod[draggable]");if(!m)return;dragging=m.dataset.c;m.classList.add("dragging");tip.hidden=true;markTerms(dragging);
+  try{e.dataTransfer.setData("text/plain",dragging);e.dataTransfer.effectAllowed="move"}catch(_){}});
+document.addEventListener("dragend",()=>{unmarkTerms();document.querySelectorAll(".dragging").forEach(x=>x.classList.remove("dragging"));clearDrop();dragging=null;dragJustEnded=true;setTimeout(()=>dragJustEnded=false,50)});
+const zoneAt=el=>el&&el.closest&&el.closest("[data-drop]");
+function clearDrop(){document.querySelectorAll(".dropping").forEach(x=>x.classList.remove("dropping"))}
+document.addEventListener("dragover",e=>{const z=zoneAt(e.target);if(!z||!dragging)return;e.preventDefault();clearDrop();z.classList.add("dropping")});
+document.addEventListener("drop",e=>{const z=zoneAt(e.target);if(!z||!dragging)return;e.preventDefault();dropTo(dragging,z.dataset.drop)});
+function dropTo(code,zone){if(zone==="shelf")delete plan[code];else plan[code]=zone;save();clearDrop();render()}
+let tState=null;
+document.addEventListener("touchstart",e=>{const m=e.target.closest(".mod[draggable]");if(!m)return;
+  tState={code:m.dataset.c,el:m,x:e.touches[0].clientX,y:e.touches[0].clientY,active:false,timer:setTimeout(()=>{if(tState){tState.active=true;m.classList.add("dragging");markTerms(tState.code);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}},350)}},{passive:true});
+document.addEventListener("touchmove",e=>{if(!tState)return;const p=e.touches[0];
+  if(!tState.active){if(Math.hypot(p.clientX-tState.x,p.clientY-tState.y)>10){clearTimeout(tState.timer);tState=null}return}
+  e.preventDefault();const z=zoneAt(document.elementFromPoint(p.clientX,p.clientY));clearDrop();if(z)z.classList.add("dropping");tState.zone=z?z.dataset.drop:null},{passive:false});
+document.addEventListener("touchend",e=>{if(!tState)return;clearTimeout(tState.timer);const s=tState;tState=null;
+  if(s.active){e.preventDefault();unmarkTerms();s.el.classList.remove("dragging");if(s.zone)dropTo(s.code,s.zone);else clearDrop();dragJustEnded=true;setTimeout(()=>dragJustEnded=false,350)}});
+
+const FILTERS=[["all","Available"],["planned","Show planned"],["core","Core"],["ai","AI"],["cyber","Cyber"],["uni","Uni core"],["other","Other"],["brk","Breaks"],["proj","Project-heavy"],["noexam","No exam"]];
+document.getElementById("filters").innerHTML=FILTERS.map(([k,l])=>`<button type="button" class="chipbtn" data-f="${k}" aria-pressed="${k==="all"}">${l}</button>`).join("");
+document.getElementById("filters").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;filter=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderShelf()});
+document.getElementById("search").addEventListener("input",e=>{query=e.target.value;renderShelf()});
+document.getElementById("btnReset").addEventListener("click",()=>{plan=defaultPlan();save();render()});
+document.getElementById("btnVer").addEventListener("click",()=>{plan=verifiedPlan();save();render()});
+document.getElementById("btnClear").addEventListener("click",()=>{plan={COR2264:"Y1T2"};save();render()});
+
+/* tabs, plan explainer, spotlight */
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs [data-tab]").forEach(x=>{const on=x===b;x.setAttribute("aria-selected",on);document.getElementById("tab"+x.dataset.tab).hidden=!on})});
+const wb=document.getElementById("btnWhat"),wp=document.getElementById("whatPop");
+const closeWhat=()=>{wp.hidden=true;wb.setAttribute("aria-expanded","false")};
+wb.addEventListener("click",e=>{e.stopPropagation();if(!wp.hidden){closeWhat();return}wp.hidden=false;wb.setAttribute("aria-expanded","true");const r=wb.getBoundingClientRect();wp.style.top=(r.bottom+8+scrollY)+"px";wp.style.left=Math.max(8,Math.min(r.left-20,innerWidth-wp.offsetWidth-8))+"px"});
+document.addEventListener("click",e=>{if(!wp.hidden&&!e.target.closest("#whatPop"))closeWhat()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWhat()});
+document.addEventListener("pointermove",e=>{const c=e.target.closest&&e.target.closest(".card");if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty("--mx",(e.clientX-r.left)+"px");c.style.setProperty("--my",(e.clientY-r.top)+"px")});
+
+/* live data from BOSS via the afterclass connector */
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LIVEKEY="cs-planner-live-v1";
+let LIVE=null;try{LIVE=JSON.parse(localStorage.getItem(LIVEKEY))}catch(e){}
+const BASEEXAM=Object.fromEntries(Object.entries(WORK).map(([k,v])=>[k,v.exam]));
+function applyLive(){if(!LIVE||!LIVE.c)return;for(const [code,v] of Object.entries(LIVE.c)){if(v.exam&&WORK[code]&&(BASEEXAM[code]==null||BASEEXAM[code]==="likely"))WORK[code].exam=v.exam}}
+function liveRows(code){const v=LIVE&&LIVE.c&&LIVE.c[code];if(!v)return "";const r=[];
+  if(v.next)r.push(`<dt>${esc(v.next.term)}</dt><dd>${v.next.n?`${v.next.n} section${v.next.n>1?"s":""}: ${esc(v.next.desc)}`:"Not listed in BOSS yet"}</dd>`);
+  if(v.bid)r.push(`<dt>Latest bids</dt><dd>${esc(v.bid)}</dd>`);
+  r.push(`<dt>Refreshed</dt><dd>${esc(new Date(LIVE.at).toLocaleString())}, from BOSS via afterclass</dd>`);return r.join("")}
+const rmsg=document.getElementById("rmsg");
+function showMsg(text,cls,pct){rmsg.hidden=false;rmsg.className="rmsg "+(cls||"");rmsg.innerHTML=`<span>${esc(text)}</span>`+(pct!=null?`<span class="bar"><i style="width:${pct}%"></i></span>`:"")+`<button type="button" id="rmsgX" style="padding:2px 10px;font-size:12px;margin-left:auto">Dismiss</button>`;document.getElementById("rmsgX").onclick=()=>{rmsg.hidden=true}}
+const ERRTXT={needs_reauth:"Your afterclass connector needs signing in again: reconnect it in claude.ai Settings, Connectors, then press Refresh.",server_not_connected:"Add the afterclass connector in claude.ai Settings, Connectors, then press Refresh.",not_in_manifest:"afterclass is turned off for this page. Allow it and press Refresh again.",approval_required:"Refreshing needs your OK to let this page use afterclass. Press Refresh again and choose Allow.",blocked_by_policy:"Your organisation blocks this connector for pages.",not_granted:"This view can't use connectors. Open the planner on claude.ai or in the desktop app.",capability_disabled:"This view can't use connectors. Open the planner on claude.ai or in the desktop app.",selection_required:"You have more than one afterclass connector. Pick one when claude.ai asks, then press Refresh."};
+const FATAL=new Set(Object.keys(ERRTXT));
+let MCP=null,refreshing=false;
+async function callAC(tool,input){try{return (await MCP.callTool("afterclass",tool,input)).payload}catch(e){if(e&&e.retryable){await new Promise(r=>setTimeout(r,(e.retryAfterMs||800)+Math.random()*600));return (await MCP.callTool("afterclass",tool,input)).payload}throw e}}
+const tlabel=id=>{const m=/^AY(\d{4})(\d{2})T(\w+)$/.exec(id||"");return m?`AY${m[1]}-${m[2]} Term ${m[3]}`:String(id||"")};
+const money=n=>"e$"+(Math.round(n*100)/100);
+async function refreshData(){if(refreshing)return;refreshing=true;const btn=document.getElementById("btnRefresh");btn.disabled=true;
+  try{
+    showMsg("Connecting to afterclass…","",0);
+    if(!MCP&&window.claude&&window.claude.use)MCP=await window.claude.use("mcp").catch(()=>null);
+    if(!MCP){showMsg(ERRTXT.not_granted,"err");return}
+    const terms=await callAC("list-acad-terms",{});const list=(terms&&terms.terms)||[];const now=Date.now();
+    const next=list.filter(t=>Date.parse(t.startDt)>now).sort((p,q)=>Date.parse(p.startDt)-Date.parse(q.startDt))[0]||list.find(t=>terms&&t.id===terms.currentTermId);
+    const codes=C.filter(x=>!x.lock&&/^(CS|IS|COR)/.test(x.c)).map(x=>x.c);
+    const out={};let done=0,failed=0,fatal=null,i=0;
+    const work=async code=>{const v={};
+      try{
+        if(next){const cl=await callAC("get-classes",{courseCode:code,acadTermId:next.id,limit:20});const items=(cl&&cl.items)||[];
+          v.next={term:tlabel(next.id),n:items.length,desc:items.slice(0,3).map(it=>{const t=(it.classTimings||[])[0];return `${it.section}${t?` ${t.dayOfWeek} ${t.startTime} to ${t.endTime}`:""}${it.professor?`, ${it.professor.name}`:""}`}).join("; ")+(items.length>3?"; and more":"")};
+          if(items.length)v.exam=items.some(it=>(it.classExamTimings||[]).length)?"yes":"no"}
+        const br=await callAC("get-bid-results",{courseCode:code,section:"G1",limit:50});const rows=Array.isArray(br)?br:((br&&br.items)||[]);
+        if(rows.length){const byT={};rows.forEach(r=>{const t=r.bidWindow&&r.bidWindow.acadTermId;if(t)(byT[t]=byT[t]||[]).push(r)});
+          const lt=Object.keys(byT).sort().pop();const rs=lt?byT[lt]:[];
+          const r1=rs.find(r=>r.bidWindow.round==="1");const later=rs.filter(r=>r.bidWindow.round!=="1"&&r.median>0).sort((p,q)=>q.median-p.median)[0];
+          const bits=[];if(r1)bits.push(`Round 1 median ${money(r1.median)} (lowest ${money(r1.min)})`);if(later)bits.push(`up to ${money(later.median)} in Round ${later.bidWindow.round}`);
+          if(bits.length)v.bid=`${tlabel(lt)}, section G1: ${bits.join(", ")}`}
+        out[code]=v;
+      }catch(e){if(e&&FATAL.has(e.code))fatal=e;else failed++}
+      done++;showMsg(`Refreshing from BOSS via afterclass: ${done} of ${codes.length} courses`,"",Math.round(done/codes.length*100))};
+    await Promise.all(Array.from({length:4},async()=>{while(i<codes.length&&!fatal){await work(codes[i++])}}));
+    if(fatal){showMsg(ERRTXT[fatal.code]||fatal.message||"Refresh failed.","err");return}
+    const got=Object.keys(out).length;
+    if(!got){showMsg("Couldn't reach afterclass just now. Try Refresh again in a minute.","err");return}
+    LIVE={at:Date.now(),c:{...((LIVE&&LIVE.c)||{}),...out}};try{localStorage.setItem(LIVEKEY,JSON.stringify(LIVE))}catch(e){}
+    applyLive();render();stampBtn();
+    showMsg(`Updated ${got} courses from BOSS${failed?` (${failed} couldn't be fetched)`:""}. Click a course to see next term's sections and the latest bids.`,"");
+  }catch(e){showMsg((e&&ERRTXT[e.code])||(e&&e.message)||"Refresh failed.","err")}
+  finally{refreshing=false;btn.disabled=false}}
+function stampBtn(){if(LIVE&&LIVE.at)document.getElementById("btnRefresh").title=`Last refreshed ${new Date(LIVE.at).toLocaleString()}. Pulls the latest bids, class listings and exam dates from BOSS through your afterclass connector.`}
+document.getElementById("btnRefresh").addEventListener("click",refreshData);
+
+/* app icon and install */
+function drawIcon(n){const c=document.createElement("canvas");c.width=c.height=n;const g=c.getContext("2d");g.scale(n/64,n/64);
+  const rr=(x,y,w,h,r,f)=>{g.fillStyle=f;g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fill()};
+  rr(0,0,64,64,14,"#0b6b5c");rr(10,14,24,9,3,"#ffffff");rr(19,27.5,26,9,3,"#ebe8fc");rr(28,41,26,9,3,"#f9e6e0");g.fillStyle="#ffd166";g.beginPath();g.arc(49,18.5,5,0,Math.PI*2);g.fill();return c.toDataURL("image/png")}
+try{const l=document.createElement("link");l.rel="icon";l.href=drawIcon(64);document.head.appendChild(l)}catch(e){}
+(async()=>{if(!(window.claude&&window.claude.use))return;const d=await window.claude.use("desktop").catch(()=>null);if(!d)return;
+  if(d.app&&d.app.dock){d.app.dock.setIcon(drawIcon(256)).catch(()=>{});return}
+  if(!d.install)return;const b=document.getElementById("btnInstall");
+  const offer=st=>{if(st==="opened"||st==="cancelled")return;const open=st==="installed"&&d.install.open;if(open||st==="available"){b.hidden=false;b.textContent=open?"Open app":"Install app";b.onclick=()=>d.install[open?"open":"request"]().then(offer,()=>{})}else b.hidden=true};
+  offer(await d.install.state().catch(()=>"unavailable"))})();
+
+/* key, term completion, term detail */
+C.filter(x=>x.act).forEach(x=>{if(!WORK[x.c])WORK[x.c]={exam:"no",proj:null,projNote:""}});
+function keyHTML(){const it=(a,b)=>`<span class="it">${a}${b?`<span>${b}</span>`:""}</span>`;const G=(l,xs)=>`<div class="grp"><span class="lab">${l}</span>${xs.join("")}</div>`;const dw=["","Easy","Light","Moderate","Hard","Very hard"];
+  return [
+  G("Track",[["core","Core"],["ai","AI track"],["cyber","Cyber track"],["uni","Uni core"],["other","Other"],["brk","Breaks"]].map(([c,n])=>it(ico(c),n))),
+  G("How you get it",[["BID","BID","bid in BOSS"],["PASG","PASG","pre-assigned"],["APPLY","APPLY","apply, not bid"],["PLACED","ENROLLED","enrolled or bid won"],["PLACED","ARRANGED","signed up"],["NOW","IN PROGRESS","this term"],["DONE","COMPLETED","term ticked Done"],["DONE","EXEMPT","credited at admission"],["SELF","SELF","your own plan"]].map(([c,l,m])=>it(`<span class="how how-${c}">${l}</span>`,m))),
+  G("Need",[it(`<span class="must-tag" style="--c:var(--fg)">Required</span>`,"compulsory"),it(`<span class="opt-tag">Elective</span>`,"one of several choices"),it(`<span class="dc">Counts ×2</span>`,"counts toward 2 requirements")]),
+  G("Difficulty",[1,2,3,4,5].map(i=>it(`<span class="meter diff l${i}">${pips}${dw[i]}</span>`)).concat(it(`<span class="meter diff na">${pips}Difficulty ?</span>`,"no reviews yet"))),
+  G("Projects",[it(`<span class="meter proj l2">${pips}Light projects</span>`),it(`<span class="meter proj l3">${pips}1 big project</span>`),it(`<span class="meter proj l5">${pips}Project-heavy</span>`),it(`<span class="meter proj na">${pips}Projects ?</span>`,"no data yet")]),
+  G("Final exam",[it(`<span class="exam yes">Exam</span>`),it(`<span class="exam likely">Exam likely</span>`),it(`<span class="exam no">No exam</span>`),it(`<span class="exam na">Exam ?</span>`,"unknown")]),
+  G("Runs in",[it(`<span class="av av-T1">T1 only</span>`),it(`<span class="av av-T2">T2 only</span>`),it(`<span class="av av-both">T1 and T2</span>`),it(`<span class="av av-both">T1, T2, summer</span>`),it(`<span class="av av-S">Summer</span>`),it(`<span class="av av-S">Winter</span>`),it(`<span class="av av-S">Summer or winter</span>`)]),
+  G("Board shorthand",[it(`<span class="ind"><i class="st" style="--c:var(--fg)">★</i></span>`,"Required"),it(`<span class="ind"><i class="ex">E</i></span>`,"Exam or Exam likely"),it(`<span class="ind"><i class="pj">P</i></span>`,"Project-heavy (4 or 5 out of 5), card also tinted blue"),it(`<span class="ind"><i style="background:var(--ok)"></i></span>`,"Easy or Light"),it(`<span class="ind"><i style="background:var(--warn)"></i></span>`,"Moderate"),it(`<span class="ind"><i style="background:var(--bad)"></i></span>`,"Hard or Very hard"),it(`<span class="ind"><i style="background:var(--line)"></i></span>`,"Difficulty ?")]),
+  G("Terms",[it(`<span class="nowtag">Now</span>`,"happening now"),it(`<span class="endtag">Ended</span>`,"ended, not ticked yet"),it(`<span class="tdone"><input type="checkbox" checked disabled>Done</span>`,"you finished it"),it(`<span class="finaltag">Final term</span>`),it(`<span class="xbtn" style="border:1px solid var(--line)">⤢</span>`,"open the term in full")]),
+  G("Notes",[it(`<span class="obs">Vault</span>`,"opens your Obsidian vault")])
+  ].join("")}
+document.getElementById("keyBox").innerHTML=keyHTML();
+document.addEventListener("change",e=>{const cb=e.target.closest&&e.target.closest("[data-done]");if(!cb)return;const id=cb.dataset.done;if(cb.checked)DONESET.add(id);else DONESET.delete(id);saveDone();render()});
+function openTermDrawer(id){const t=TERMS[TI[id]];if(!t)return;openTerm=id;openCode=null;const d=document.getElementById("drawer");
+  const xs=C.filter(x=>termOf(x.c)===id);const l=xs.reduce((s,x)=>s+x.cu,0);const cap=t.type==="S"?2:5;const ts=termStatus(id);
+  const ds=xs.map(x=>DIFF[x.c]&&DIFF[x.c].d).filter(v=>v!=null);const avg=ds.length?(ds.reduce((p,q)=>p+q,0)/ds.length).toFixed(1)+" / 5":"No data";
+  const exm=xs.filter(x=>WORK[x.c]&&(WORK[x.c].exam==="yes"||WORK[x.c].exam==="likely"));const ph=xs.filter(x=>WORK[x.c]&&WORK[x.c].proj>=4);
+  const iss=LAST?LAST.issues.filter(i=>i.code&&xs.some(x=>x.c===i.code)):[];
+  d.innerHTML=`<div class="dh"><div style="display:grid;gap:6px"><div class="eyebrow">${ts==="now"?'<span class="nowtag">Now</span>':ts==="done"?'<span class="how how-DONE">COMPLETED</span>':ts==="ended"?'<span class="endtag">Ended</span>':""}<span>${t.when}</span></div><h2 id="dTitle">${t.label}</h2></div><button type="button" id="dClose" aria-label="Close term details">Close</button></div>
+   ${WHY[id]?`<p class="desc">${WHY[id]}</p>`:""}
+   <div class="wl"><div>Course units<b>${l} / ${cap}</b></div><div>Avg difficulty<b>${avg}</b></div><div>Final exams<b>${exm.length}</b></div></div>
+   <p class="muted" style="font-size:13px">${ph.length?`Project-heavy: ${ph.map(x=>x.c).join(", ")}. `:""}${exm.length?`Final exams in ${exm.map(x=>x.c).join(", ")}.`:"No final exams this term."}</p>
+   ${iss.length?`<div class="issues">${iss.map(i=>`<div class="issue ${i.s}"><span class="sev">${i.s==="bad"?"Error":i.s==="warn"?"Check":"Note"}</span><span>${i.m}</span></div>`).join("")}</div>`:""}
+   <div class="dsec"><h3>Courses (click one for details)</h3><div style="display:grid;gap:8px">${xs.map(x=>modHTML(x,"exp")).join("")||'<div class="empty">Nothing planned here yet.</div>'}</div></div>
+   ${xs.length?`<label class="tdone" style="font-size:13.5px"><input type="checkbox" data-done="${id}" ${ts==="done"?"checked":""}>Mark ${t.label} as done</label>`:""}`;
+  d.hidden=false;document.getElementById("scrim").hidden=false;document.getElementById("dClose").onclick=closeDrawer}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-exp]");if(b){e.stopPropagation();openTermDrawer(b.dataset.exp)}});
+
+applyLive();stampBtn();
+render();
+</script>
+
+</body></html>
