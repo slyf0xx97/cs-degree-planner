@@ -1,0 +1,20 @@
+<script>window.addEventListener("load",()=>{const out=[],ok=(n,c)=>out.push((c?"PASS ":"FAIL ")+n);try{localStorage.clear();plan=defaultPlan();lastPlan=JSON.stringify(plan);hist=[];view=0;ok("all years by default",allView&&!!board.querySelector(".ycol"));btnOne.click();render();
+ok("one year shown",board.querySelectorAll(".term").length===4);
+showYear(1);ok("year 2",board.textContent.includes("CS103"));
+showYear(4);ok("exempted view",board.querySelectorAll(".mod").length>=6);
+showYear(0);const start=JSON.stringify(plan);btnClear.click();btnUndo.click();ok("undo",JSON.stringify(plan)===start);
+openDrawer("CS422");const sel=document.getElementById("dTerm");ok("plan select present",!!sel);sel.value="Y3T1";sel.onchange();ok("jumps to planned year",view===2&&board.textContent.includes("CS422"));closeDrawer();
+dragging="CS422";markTerms(dragging);showYear(1);ok("marks survive year switch",!!board.querySelector(".can-drop,.cant-drop"));endDrag();ok("drag cleared",!dragging&&!document.querySelector(".can-drop,.cant-drop"));
+plan=defaultPlan();save();render();setEx("CS101",false);ok("exemption removed",BY.CS101.lock!=="EX"&&shelf.textContent.includes("CS101"));undo();ok("undo restores exemption",BY.CS101.lock==="EX");setEx("CS103",true);btnReset.click();ok("preset keeps exemptions",plan.CS103==="EX");
+setEx("XFE800",false);ok("free elective credit not in shelf",!shelf.textContent.includes("XFE800")&&[...exAdd.options].some(o=>o.value==="XFE800"));
+plan=defaultPlan();DONESET=new Set(["Y1T1"]);render();const file=JSON.stringify(planData());plan={_ex:1};DONESET=new Set();importData(JSON.parse(file));ok("plan file round trip",JSON.stringify(Object.entries(plan).sort())===JSON.stringify(Object.entries(JSON.parse(file).plan).sort())&&DONESET.has("Y1T1"));
+let bad=0;try{importData({app:"x"})}catch(e){bad=1}importData({app:"cs-planner",plan:{CS103:"nope","<img>":"Y2T1",__proto__:"EX",CS201:"Y2T1"},done:["zz"]});ok("bad file rejected and cleaned",bad&&!plan.CS103&&!plan["<img>"]&&plan.CS201==="Y2T1"&&!DONESET.size);
+localStorage.clear();DONESET=new Set();
+plan=defaultPlan();DONESET=new Set();render();markSaved("downloaded");ok("change count zero after save",chgT.textContent==="All changes saved");
+plan.CS201="Y3T1";delete plan.CS103;setEx("CS101",false);DONESET.add("Y1T1");render();ok("change count",chgN.textContent==="4"&&chgList.textContent.includes("moved from Y2 T1 to Y3 T1")&&chgList.textContent.includes("exemption removed"));
+btnDownload.click();ok("download clears count",chgN.textContent==="\u2713");
+importData({app:"cs-planner",plan:{CS201:"Y2T1"}});ok("upload sets new baseline",chgT.textContent==="All changes saved"&&chgS.textContent.includes("uploaded"));
+ok("year and term dates",(allView=true,render(),board.querySelector(".yl em").textContent==="Aug 2026 to Jul 2027"&&getComputedStyle(board.querySelector(".term .when")).display!=="none"));allView=false;render();
+localStorage.clear();DONESET=new Set();
+mnav.querySelector('[data-pane="modules"]').click();ok("pane switch",document.body.dataset.pane==="modules");
+mnav.querySelector('[data-pane="terms"]').click();}catch(e){out.push("ERR "+e.message)}localStorage.clear();window.T=out.join(" | ");document.documentElement.setAttribute("data-test",window.T)})</script>
